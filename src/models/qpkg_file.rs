@@ -1,10 +1,28 @@
 use crate::utils::json;
-use color_eyre::eyre::{Context, Result, bail};
+use color_eyre::eyre::{Context, ContextCompat, Result, bail};
 use qpm_package::models::package::PackageConfig;
 use qpm_package::models::qpkg::{QPKG_JSON, QpkgManifest};
+use std::collections::HashSet;
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use zip::ZipArchive;
+
+/// Returns `config` as stored in a QPKG: `workspace.out_binaries` become paths relative to
+/// the QPKG's `bin` directory instead of the workspace.
+pub fn qpkg_config(mut config: PackageConfig) -> Result<PackageConfig> {
+    let mut names = HashSet::new();
+    for binary in config.workspace.out_binaries.iter_mut().flatten() {
+        let name = binary
+            .file_name()
+            .with_context(|| format!("Binary path {} has no file name", binary.display()))?
+            .to_owned();
+        if !names.insert(name.clone()) {
+            bail!("Multiple binaries are named {}", Path::new(&name).display());
+        }
+        *binary = PathBuf::from(name);
+    }
+    Ok(config)
+}
 
 /// Reads and manages QPKG ZIP files, providing access to manifest and contents
 pub struct QpkgFile<T> {
@@ -272,6 +290,7 @@ impl<T: Write + Seek> QpkgFile<T> {
         headers: Vec<(impl AsRef<Path>, &[u8])>,
         binaries: Vec<(impl AsRef<Path>, &[u8])>,
     ) -> Result<Self> {
+        let config = qpkg_config(config)?;
         let mut zip = zip::ZipWriter::new(buffer);
         let options = zip::write::FileOptions::<()>::default();
 
@@ -737,5 +756,41 @@ mod tests {
 
         // Cleanup
         let _ = fs::remove_dir_all(&temp_root);
+    }
+
+    /// Workspace build paths in out_binaries are stored relative to the QPKG's bin directory
+    #[test]
+    fn test_qpkg_out_binaries_relative_to_bin() {
+        let mut config = PackageConfig {
+            id: DependencyId("bin-relative".to_string()),
+            version: semver::Version::parse("1.0.0").unwrap(),
+            config_version: semver::Version::parse("2.0.0").unwrap(),
+            ..Default::default()
+        };
+        config.workspace.out_binaries = Some(vec![PathBuf::from("build/arm64-v8a/libmain.so")]);
+
+        let headers: Vec<(&str, &[u8])> = vec![];
+        let binaries = vec![("libmain.so", b"main" as &[u8])];
+        let created = QpkgFile::create(Cursor::new(Vec::new()), config, headers, binaries).unwrap();
+
+        let read_back = QpkgFile::open(Cursor::new(created.into_inner().into_inner())).unwrap();
+        assert_eq!(
+            read_back.manifest().config.workspace.out_binaries,
+            Some(vec![PathBuf::from("libmain.so")])
+        );
+        assert_eq!(read_back.files(), [PathBuf::from("bin/libmain.so")]);
+    }
+
+    /// Binaries that would share a name in the QPKG's bin directory are rejected
+    #[test]
+    fn test_qpkg_duplicate_binary_names_rejected() {
+        let mut config = PackageConfig::default();
+        config.workspace.out_binaries = Some(vec![
+            PathBuf::from("arm64/libmain.so"),
+            PathBuf::from("armv7/libmain.so"),
+        ]);
+
+        let error = qpkg_config(config).unwrap_err();
+        assert!(error.to_string().contains("libmain.so"), "{error}");
     }
 }

@@ -6,7 +6,7 @@ use qpm_package::models::{
 };
 
 use crate::{
-    models::qpkg_file::QpkgFile,
+    models::qpkg_file::{QpkgFile, qpkg_config},
     repository::{Repository, qpackages::QPMRepository},
     services::network::download_to_tempfile_hashed,
     terminal::colors::QPMColor,
@@ -23,7 +23,7 @@ pub struct PackagePublisher {
 impl PackagePublisher {
     /// Validates that every dependency in `shared_package` is still resolvable against
     /// `repo`, downloads the qpkg at `qpkg_url` and checks its embedded config matches
-    /// `package` exactly, then computes its checksum.
+    /// `package`, then computes its checksum. The embedded config is the one published.
     pub fn validate(
         agent: &ureq::Agent,
         package: PackageConfig,
@@ -33,7 +33,7 @@ impl PackagePublisher {
     ) -> Result<Self> {
         check_dependencies(&package, repo, shared_package)?;
 
-        let qpkg_checksum = Self::download_and_verify_qpkg(agent, &qpkg_url, &package)
+        let (qpkg_checksum, package) = Self::download_and_verify_qpkg(agent, &qpkg_url, &package)
             .context("Validating QPKG failed")?;
 
         Ok(Self {
@@ -43,27 +43,29 @@ impl PackagePublisher {
         })
     }
 
-    /// Returns the hex sha256 of the downloaded archive
+    /// Returns the hex sha256 of the downloaded archive and its embedded config
     fn download_and_verify_qpkg(
         agent: &ureq::Agent,
         qpkg_url: &str,
         package: &PackageConfig,
-    ) -> Result<String> {
+    ) -> Result<(String, PackageConfig)> {
         // TODO: What if the URL is not accessible due to Authorization or rate limits?
         let (file, checksum) = download_to_tempfile_hashed(agent, qpkg_url).context(
             "Downloading qpkg file failed. QPKG URL must be accessible at time of publishing",
         )?;
 
         let qpkg_file = QpkgFile::open(BufReader::new(file)).context("Failed to read QPKG")?;
-        if qpkg_file.manifest().config != *package {
+        let embedded = &qpkg_file.manifest().config;
+        // QPKGs built before out_binaries became bin-relative embed the workspace config as is
+        if embedded != package && *embedded != qpkg_config(package.clone())? {
             bail!(
                 "QPKG config mismatch. Expected{:#?}\nGot {:#?}",
                 package,
-                qpkg_file.manifest().config
+                embedded
             );
         }
 
-        Ok(checksum)
+        Ok((checksum, embedded.clone()))
     }
 
     /// Submits the validated package to the qpackages.dev backend using the given auth token
