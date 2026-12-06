@@ -1,8 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
-    fs::File,
-    io::{BufReader, Read},
-    path::Path,
+    collections::{BTreeMap, HashMap, HashSet}, fs::File, io::{BufReader, Read}, path::Path,
 };
 
 use color_eyre::{Result, eyre::Context};
@@ -33,7 +30,7 @@ pub struct PreProcessingData {
     pub game_id: Option<String>,
     pub game_version: Option<String>,
 
-    pub additional_env: HashMap<String, String>,
+    pub additional_env: BTreeMap<String, String>,
 }
 
 impl PreProcessingData {
@@ -160,7 +157,7 @@ impl ModJsonExtensions for ModJson {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
 
     use qpm_qmod::models::mod_json::{ModDependency, ModJson};
     use semver::VersionReq;
@@ -174,7 +171,7 @@ mod tests {
             binaries: vec![],
             game_id: game_id.map(Into::into),
             game_version: game_version.map(Into::into),
-            additional_env: HashMap::from([("FOO".to_string(), "bar".to_string())]),
+            additional_env: BTreeMap::from([("FOO".to_string(), "bar".to_string())]),
         }
     }
 
