@@ -1,11 +1,10 @@
 use crate::terminal::colors::QPMColor;
-use std::{collections::HashMap, fs::File, io::BufReader, path::Path};
+use std::{collections::{BTreeMap, HashMap}, fs::File, io::BufReader, path::Path};
 
 use color_eyre::{
     Result, Section,
     eyre::{Context, ContextCompat},
 };
-use itertools::Itertools;
 use qpm_package::models::{
     package::{DependencyId, PackageConfig, PackageDependency, QPM_JSON, QmodDependencyMode},
     shared_package::{QPM_SHARED_JSON, SharedPackageConfig},
@@ -44,7 +43,7 @@ pub trait SharedPackageConfigExtensions: Sized {
     fn try_write_toolchain(&self, repo: &impl Repository, file_repo: &FileRepository)
     -> Result<()>;
 
-    fn get_env(&self) -> HashMap<String, String>;
+    fn get_env(&self) -> BTreeMap<String, String>;
 }
 
 impl PackageConfigExtensions for PackageConfig {
@@ -237,17 +236,10 @@ impl SharedPackageConfigExtensions for SharedPackageConfig {
         Ok(())
     }
 
-    fn get_env(&self) -> HashMap<String, String> {
-        let dep_env = self
-            .restored_dependencies
-            .values()
-            .map(|dep| &dep.restored_env)
-            .collect_vec();
-
-        // ensure no key collisions
-        let mut flattened_map: HashMap<String, String> = HashMap::with_capacity(dep_env.len());
-        for env in dep_env {
-            for (key, value) in env {
+    fn get_env(&self) -> BTreeMap<String, String> {
+        let mut flattened_map = BTreeMap::new();
+        for dep in self.restored_dependencies.values() {
+            for (key, value) in &dep.restored_env {
                 if flattened_map.contains_key(key) {
                     eprintln!(
                         "Warning: Environment variable {key} is defined multiple times, using the last value."
