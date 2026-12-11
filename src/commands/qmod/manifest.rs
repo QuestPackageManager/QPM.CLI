@@ -68,10 +68,10 @@ pub(crate) fn generate_qmod_manifest(
         mod_template.display()
     );
 
-    let env = &shared_package.env;
+    let env = shared_package.get_env();
 
-    let game_version = env.get(QPM_ENV_GAME_VERSION);
-    let game_id = env.get(QPM_ENV_GAME_ID);
+    let game_version = env.get(QPM_ENV_GAME_VERSION).cloned();
+    let game_id = env.get(QPM_ENV_GAME_ID).cloned();
 
     let binaries = package
         .workspace
@@ -91,12 +91,12 @@ pub(crate) fn generate_qmod_manifest(
         version: shared_package.config.version.to_string(),
         mod_id: mod_id.clone(),
 
-        game_id: game_id.cloned(),
-        game_version: game_version.cloned(),
+        game_id,
+        game_version,
 
         binaries,
 
-        additional_env: env.clone(),
+        additional_env: env,
     };
     let mut existing_json = ModJson::read_and_preprocess(preprocess_data, mod_template)?;
 
@@ -131,4 +131,141 @@ pub(crate) fn generate_qmod_manifest(
         existing_json.late_mod_files.retain(include_filter);
     }
     Ok(existing_json)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use qpm_package::models::{
+        package::{DependencyId, PackageConfig, QPM_ENV_GAME_ID, QPM_ENV_GAME_VERSION, QmodConfig},
+        shared_package::{SharedDependencyInfo, SharedPackageConfig},
+    };
+    use semver::Version;
+
+    use crate::models::config::UserConfig;
+
+    use super::*;
+
+    fn write_template(dir: &Path) -> PathBuf {
+        let path = dir.join("mod.template.json");
+        std::fs::write(
+            &path,
+            r#"{
+  "_QPVersion": "0.1.1",
+  "name": "Env Consumer",
+  "id": "${mod_id}",
+  "author": "test",
+  "version": "${version}",
+  "packageId": "${game_id}",
+  "packageVersion": "${game_version}",
+  "description": "Custom=${QPM_CUSTOM_VAR}",
+  "modFiles": [],
+  "lateModFiles": [],
+  "libraryFiles": [],
+  "fileCopies": []
+}"#,
+        )
+        .unwrap();
+        path
+    }
+
+    #[test]
+    fn generate_qmod_manifest_inherits_dependency_env_and_allows_local_override() {
+        let tmp = tempfile::tempdir().unwrap();
+        let template_path = write_template(tmp.path());
+
+        let package = PackageConfig {
+            id: DependencyId("my-mod".to_string()),
+            version: Version::new(1, 2, 3),
+            qmod: QmodConfig {
+                template: Some(template_path),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+
+        let dep_env = BTreeMap::from([
+            (
+                QPM_ENV_GAME_ID.to_string(),
+                "com.beatgames.beatsaber".to_string(),
+            ),
+            (
+                QPM_ENV_GAME_VERSION.to_string(),
+                "1.47.0_38915".to_string(),
+            ),
+            ("CUSTOM_VAR".to_string(), "from-dep".to_string()),
+        ]);
+
+        let shared_inherited = SharedPackageConfig {
+            config: package.clone(),
+            restored_dependencies: BTreeMap::from([(
+                DependencyId("bs-cordl".to_string()),
+                SharedDependencyInfo {
+                    restored_version: Version::new(0, 1, 0),
+                    qpkg_checksum: None,
+                    qpkg_url: None,
+                    restored_binaries: vec![],
+                    restored_env: dep_env.clone(),
+                },
+            )]),
+            env: BTreeMap::new(),
+        };
+
+        let ctx = QpmContext::new(UserConfig::default(), true);
+        let mod_json = generate_qmod_manifest(
+            &ctx,
+            &package,
+            shared_inherited,
+            ManifestQmodOperationArgs {
+                exclude_libs: None,
+                include_libs: None,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(mod_json.package_id.as_deref(), Some("com.beatgames.beatsaber"));
+        assert_eq!(mod_json.package_version.as_deref(), Some("1.47.0_38915"));
+        assert_eq!(mod_json.description.as_deref(), Some("Custom=from-dep"));
+
+        // Local workspace env overrides dependency env while preserving non-overridden keys.
+        let shared_overridden = SharedPackageConfig {
+            config: package.clone(),
+            restored_dependencies: BTreeMap::from([(
+                DependencyId("bs-cordl".to_string()),
+                SharedDependencyInfo {
+                    restored_version: Version::new(0, 1, 0),
+                    qpkg_checksum: None,
+                    qpkg_url: None,
+                    restored_binaries: vec![],
+                    restored_env: dep_env,
+                },
+            )]),
+            env: BTreeMap::from([(
+                QPM_ENV_GAME_VERSION.to_string(),
+                "1.48.0_override".to_string(),
+            )]),
+        };
+
+        let overridden = generate_qmod_manifest(
+            &ctx,
+            &package,
+            shared_overridden,
+            ManifestQmodOperationArgs {
+                exclude_libs: None,
+                include_libs: None,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(
+            overridden.package_id.as_deref(),
+            Some("com.beatgames.beatsaber")
+        );
+        assert_eq!(
+            overridden.package_version.as_deref(),
+            Some("1.48.0_override")
+        );
+        assert_eq!(overridden.description.as_deref(), Some("Custom=from-dep"));
+    }
 }
