@@ -5,12 +5,8 @@ use std::{
 };
 
 use super::semver::{VersionWrapper, req_to_range};
-use crate::{
-    repository::{Artifact, Repository},
-    terminal::colors::QPMColor,
-};
+use crate::{repository::{Artifact, Repository}};
 use color_eyre::{Result, eyre::ContextCompat};
-use owo_colors::OwoColorize;
 use pubgrub::{Dependencies, DependencyProvider, PackageResolutionStatistics};
 use qpm_package::models::package::{DependencyId, PackageConfig};
 
@@ -71,11 +67,9 @@ impl<R: Repository> DependencyProvider for PackageDependencyResolver<'_, '_, R> 
             .config;
 
         let deps = target_pkg
+            // Only dependencies of non-root packages are collected, not dev dependencies
             .dependencies
             .iter()
-            // TODO: remove any private dependencies
-            // .filter(|dep| !dep.1.version_range.additional_data.is_private.unwrap_or(false))
-
             // warn instead of error
             // .inspect(|(dep_id, _)| {
             //     if **dep_id == self.root.id {

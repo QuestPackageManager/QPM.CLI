@@ -646,25 +646,17 @@ impl FileRepository {
             })
             .try_collect()?;
 
-        let (direct_deps, indirect_deps): (Vec<_>, Vec<_>) =
-            // partition by direct dependencies and indirect
-            // dev dependencies are direct too: the root resolves them, so link their binaries
-            deps.into_iter().partition(|(unknown_dep, _)| {
-                package.dependencies.contains_key(&unknown_dep.config.id)
-                    || package.dev_dependencies.contains_key(&unknown_dep.config.id)
-            });
-
-        // direct dependencies copy the binaries to the extern_binaries folder
-        for (direct_dep, direct_dep_files) in &direct_deps {
-            for binary in &direct_dep_files.binaries {
+        // copy all binaries to the extern_binaries folder
+        for (dep, dep_files) in &deps {
+            for binary in &dep_files.binaries {
                 let file_name = binary.file_name().expect("Failed to get file name");
 
                 if !binary.exists() {
                     bail!(
                         "Missing binary {} for dependency {}:{}",
                         binary.display().file_path_color(),
-                        direct_dep.config.id.dependency_id_color(),
-                        direct_dep.config.version.dependency_version_color()
+                        dep.config.id.dependency_id_color(),
+                        dep.config.version.dependency_version_color()
                     );
                 }
 
@@ -674,7 +666,7 @@ impl FileRepository {
         }
 
         // Get headers of all dependencies restored
-        for (dep, dep_files) in direct_deps.into_iter().chain(indirect_deps) {
+        for (dep, dep_files) in deps {
             let project_deps_headers_target = extern_headers.join(dep.config.id.0.clone());
 
             let exposed_headers = dep_files.headers;
