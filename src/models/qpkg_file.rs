@@ -273,7 +273,9 @@ impl<T: Write + Seek> QpkgFile<T> {
         binaries: Vec<(impl AsRef<Path>, &[u8])>,
     ) -> Result<Self> {
         let mut zip = zip::ZipWriter::new(buffer);
-        let options = zip::write::FileOptions::<()>::default();
+        // Lie about the system to ensure identical output across platforms,
+        // so that the hash always matches if the contents match
+        let options = zip::write::FileOptions::<()>::default().system(zip::System::Unix);
 
         let shared_dir = config.shared_directory.clone();
 
