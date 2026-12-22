@@ -162,11 +162,10 @@ struct DependencyBundle<'a> {
 
 impl SharedPackageConfigExtensions for SharedPackageConfig {
     fn to_mod_json(self, repo: &impl Repository) -> Result<ModJson> {
-        // Map of directly referenced dependencies
+        // Map of directly referenced dependencies (including dev ones)
         let direct_dependencies: HashMap<DependencyId, _> = self
             .config
-            .dependencies
-            .iter()
+            .get_dependencies_combined()
             .filter_map(|(dep_id, dependency)| {
                 // get the restored dependency info
                 let shared_dep = self.restored_dependencies.get(dep_id)?;
@@ -190,7 +189,7 @@ impl SharedPackageConfigExtensions for SharedPackageConfig {
 
         // downloadable mods links n stuff
         // mods that are header-only but provide qmods can be added as deps
-        // Must be directly referenced in qpm.json
+        // Must be directly referenced in qpm2.json (as a dependency or dev dependency)
         let mods: Vec<ModDependency> = direct_dependencies
             .values()
             // only on the qmod dependencies that aren't disabled
