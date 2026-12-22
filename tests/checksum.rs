@@ -6,7 +6,7 @@
 mod support;
 
 use std::{
-    collections::HashMap,
+    collections::BTreeMap,
     io::{BufRead, BufReader, Cursor, Write},
     net::TcpListener,
     thread,
@@ -192,7 +192,7 @@ fn locked_resolve(
     depend_on(&mut root, "summed", "^1.0.0");
     let shared = SharedPackageConfig {
         config: root,
-        restored_dependencies: HashMap::from([(
+        restored_dependencies: BTreeMap::from([(
             id("summed"),
             SharedDependencyInfo {
                 qpkg_checksum: locked_checksum.map(Into::into),

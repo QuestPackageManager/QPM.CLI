@@ -5,6 +5,9 @@ const GITHUB_OWNER: &str = "QuestPackageManager";
 const GITHUB_REPO: &str = "QPM.CLI";
 const GITHUB_ACTION: &str = "cargo-build";
 
+#[cfg(all(target_os = "macos", not(target_arch = "aarch64")))]
+compile_error!("QPM only supports Apple Silicon (aarch64) on macOS");
+
 #[cfg(windows)]
 const GITHUB_ARTIFACT_NAME: &str = "qpm2-windows-x64.exe";
 
@@ -80,10 +83,7 @@ pub fn bleeding_release_github_artifact_url() -> String {
     #[cfg(windows)]
     return "https://github.com/QuestPackageManager/QPM.CLI/releases/download/bleeding2/qpm2-windows-x64.zip".to_string();
 
-    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
-    return "https://github.com/QuestPackageManager/QPM.CLI/releases/download/bleeding2/qpm2-macos-x64.zip".to_string();
-
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(target_os = "macos")]
     return "https://github.com/QuestPackageManager/QPM.CLI/releases/download/bleeding2/qpm2-macos-arm64.zip".to_string();
 
     #[cfg(target_os = "linux")]

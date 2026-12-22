@@ -74,10 +74,7 @@ jobs:
             suffix: linux-x64-musl
             target: x86_64-unknown-linux-musl
 
-          - os: macos-15-intel
-            file-name: qpm2
-            suffix: macos-x64
-
+          # Apple Silicon only; Intel macs are not supported
           - os: macos-15
             file-name: qpm2
             suffix: macos-arm64
@@ -204,34 +201,4 @@ jobs:
         with:
           name: installer-${{ matrix.suffix }}
           path: ./qpm2-installer.msix
-          if-no-files-found: error
-
-  macos-universal:
-    name: Create macOS Universal Binary
-    runs-on: macos-15
-    needs: [build]
-    steps:
-      - name: Download Intel macOS build
-        uses: actions/download-artifact@v4
-        with:
-          name: qpm2-macos-x64
-          path: macos-x64
-
-      - name: Download ARM macOS build
-        uses: actions/download-artifact@v4
-        with:
-          name: qpm2-macos-arm64
-          path: macos-arm64
-
-      - name: Make Universal Binary
-        run: |
-          lipo -create -output "qpm2" "macos-x64/qpm2" "macos-arm64/qpm2"
-          chmod +x qpm2
-          zip -j "qpm2-macos-universal.zip" "qpm2"
-
-      - name: Artifact Upload
-        uses: actions/upload-artifact@v4
-        with:
-          name: qpm2-macos-universal
-          path: qpm2
           if-no-files-found: error

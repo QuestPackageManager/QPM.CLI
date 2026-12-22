@@ -11,7 +11,7 @@
 #[path = "support/mod.rs"]
 mod support;
 
-use std::{collections::HashMap, path::PathBuf};
+use std::{collections::BTreeMap, path::PathBuf};
 
 use qpm_cli::models::package::PackageConfigExtensions;
 use qpm_package::models::{
@@ -49,7 +49,7 @@ fn locally_installed_qpkg_is_restorable_offline() {
         version: Version::new(1, 0, 0),
         shared_directory: "shared".into(),
         dependencies_directory: "extern".into(),
-        dependencies: HashMap::from([(
+        dependencies: BTreeMap::from([(
             DependencyId("localpkg".to_string()),
             PackageDependency {
                 version_range: VersionReq::parse(">=0.1.0, <0.2.0").unwrap(),

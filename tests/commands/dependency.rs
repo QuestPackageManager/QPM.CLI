@@ -39,9 +39,9 @@ fn test_dependency_update() -> Result<()> {
 #[test]
 fn test_dependency_download_specific() -> Result<()> {
     let out = common::test_command_check_files(
-        &["dependency", "download", "libil2cpp", "--version", "0.5.0"],
+        &["dependency", "download", "libil2cpp", "--version", "39.0.1"],
         Path::new("test_cmd/dep_download_specific.in"),
-        &["qpm_junk/cache/libil2cpp/0.5.0/src"],
+        &["qpm_junk/cache/libil2cpp/39.0.1/src"],
     )?;
 
     assert!(
@@ -60,11 +60,11 @@ fn test_dependency_download_recursive() -> Result<()> {
             "download",
             "libil2cpp",
             "--version",
-            "0.5.0",
+            "39.0.1",
             "--recursive",
         ],
         Path::new("test_cmd/dep_download_recursive.in"),
-        &["qpm_junk/cache/libil2cpp/0.5.0/src"],
+        &["qpm_junk/cache/libil2cpp/39.0.1/src"],
     )?;
     Ok(())
 }

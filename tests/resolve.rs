@@ -102,7 +102,7 @@ fn resolve_fail() -> Result<()> {
 // Graphs built inline on an in-memory repository
 
 mod graphs {
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
 
     use qpm_cli::services::restore::PackageRestorer;
     use qpm_package::models::{
@@ -237,7 +237,7 @@ mod graphs {
         let repo = repo(&[pkg("a", "1.0.0", &[]), pkg("a", "1.5.0", &[])]);
         let shared = SharedPackageConfig {
             config: pkg("root", "1.0.0", &[("a", "^1")]),
-            restored_dependencies: HashMap::from([(DependencyId("a".into()), locked(v("1.0.0")))]),
+            restored_dependencies: BTreeMap::from([(DependencyId("a".into()), locked(v("1.0.0")))]),
             env: Default::default(),
         };
 
@@ -319,7 +319,7 @@ mod graphs {
         ]);
         let shared = SharedPackageConfig {
             config: pkg("root", "1.0.0", &[("a", "*")]),
-            restored_dependencies: HashMap::from([
+            restored_dependencies: BTreeMap::from([
                 (DependencyId("a".into()), locked(v("1.0.0"))),
                 (DependencyId("b".into()), locked(v("1.0.0"))),
             ]),

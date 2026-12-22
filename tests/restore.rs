@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fs};
+use std::{collections::{BTreeMap, HashMap}, fs};
 
 use qpm_cli::{
     models::package::PackageConfigExtensions,
@@ -84,7 +84,7 @@ fn restore_copies_cached_headers_and_binaries_into_the_workspace() {
         version: Version::new(0, 1, 0),
         shared_directory: "shared".into(),
         dependencies_directory: "extern".into(),
-        dependencies: HashMap::from([(
+        dependencies: BTreeMap::from([(
             dep_id,
             PackageDependency {
                 version_range: VersionReq::STAR,

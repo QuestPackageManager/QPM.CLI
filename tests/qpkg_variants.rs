@@ -240,10 +240,10 @@ fn shared_and_static_library() {
     ));
 }
 
-/// consumer → a (shared) → b (static): every package's headers are restored, but only direct
-/// dependencies' binaries are copied into extern/libs
+/// consumer → a (shared) → b (static): every package's headers are restored, and every
+/// package's binaries, transitive ones included, are copied into extern/libs
 #[test]
-fn transitive_dependency_gets_headers_but_not_binaries() {
+fn transitive_dependency_gets_headers_and_binaries() {
     let root = tempdir().unwrap();
     let cache = tempdir().unwrap();
 
@@ -266,7 +266,10 @@ fn transitive_dependency_gets_headers_but_not_binaries() {
             dep.id
         );
     }
-    assert_eq!(file_names(&consumer.join("extern/libs")), vec!["liba.so"]);
+    assert_eq!(
+        file_names(&consumer.join("extern/libs")),
+        vec!["liba.so", "libb.a"]
+    );
 
     let shared = qpm_package::models::shared_package::SharedPackageConfig::read(&consumer).unwrap();
     assert!(shared.restored_dependencies.contains_key(&id("b")));

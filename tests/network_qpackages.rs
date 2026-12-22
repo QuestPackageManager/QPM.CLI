@@ -4,7 +4,7 @@
 //! currently lists instead of hard-coding ids/versions, so they keep working as its contents
 //! change.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use color_eyre::{Result, eyre::OptionExt};
 use qpm_package::models::package::{DependencyId, PackageConfig, PackageDependency};
@@ -49,7 +49,7 @@ fn root_depending_on(id: &DependencyId, range: &str) -> PackageConfig {
         version: Version::new(0, 0, 0),
         shared_directory: "shared".into(),
         dependencies_directory: "extern".into(),
-        dependencies: HashMap::from([(
+        dependencies: BTreeMap::from([(
             id.clone(),
             PackageDependency {
                 version_range: VersionReq::parse(range).unwrap(),

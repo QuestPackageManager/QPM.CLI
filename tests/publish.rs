@@ -2,7 +2,7 @@ mod mocks;
 #[path = "support/mod.rs"]
 mod support;
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use qpm_cli::services::publish::PackagePublisher;
 use qpm_package::models::{
@@ -24,7 +24,7 @@ fn validate_fails_when_a_restored_dependency_is_missing_from_the_repo() {
     let package = PackageConfig {
         id: DependencyId("my-mod".to_string()),
         version: Version::new(1, 0, 0),
-        dependencies: HashMap::from([(
+        dependencies: BTreeMap::from([(
             dep_id.clone(),
             PackageDependency {
                 version_range: VersionReq::STAR,
@@ -36,7 +36,7 @@ fn validate_fails_when_a_restored_dependency_is_missing_from_the_repo() {
 
     let shared_package = SharedPackageConfig {
         config: package.clone(),
-        restored_dependencies: HashMap::from([(dep_id, locked(Version::new(5, 1, 9)))]),
+        restored_dependencies: BTreeMap::from([(dep_id, locked(Version::new(5, 1, 9)))]),
         env: Default::default(),
     };
 
@@ -64,7 +64,7 @@ fn validate_fails_when_a_declared_dependency_was_never_restored() {
     let package = PackageConfig {
         id: DependencyId("my-mod".to_string()),
         version: Version::new(1, 0, 0),
-        dependencies: HashMap::from([(
+        dependencies: BTreeMap::from([(
             dep_id,
             PackageDependency {
                 version_range: VersionReq::STAR,
@@ -77,7 +77,7 @@ fn validate_fails_when_a_declared_dependency_was_never_restored() {
     // restored_dependencies is empty, even though `package.dependencies` declares one.
     let shared_package = SharedPackageConfig {
         config: package.clone(),
-        restored_dependencies: HashMap::new(),
+        restored_dependencies: BTreeMap::new(),
         env: Default::default(),
     };
 
@@ -113,7 +113,7 @@ fn validate_fails_when_restored_version_does_not_satisfy_declared_range() {
     let package = PackageConfig {
         id: DependencyId("my-mod".to_string()),
         version: Version::new(1, 0, 0),
-        dependencies: HashMap::from([(
+        dependencies: BTreeMap::from([(
             dep_id.clone(),
             PackageDependency {
                 // Declared range requires >=5.0.0, but the restored version is 3.0.0.
@@ -126,7 +126,7 @@ fn validate_fails_when_restored_version_does_not_satisfy_declared_range() {
 
     let shared_package = SharedPackageConfig {
         config: package.clone(),
-        restored_dependencies: HashMap::from([(dep_id, locked(restored_version))]),
+        restored_dependencies: BTreeMap::from([(dep_id, locked(restored_version))]),
         env: Default::default(),
     };
 
@@ -162,7 +162,7 @@ fn validate_passes_dependency_checks_then_fails_on_unreachable_qpkg_url() {
     let package = PackageConfig {
         id: DependencyId("my-mod".to_string()),
         version: Version::new(1, 0, 0),
-        dependencies: HashMap::from([(
+        dependencies: BTreeMap::from([(
             dep_id.clone(),
             PackageDependency {
                 version_range: VersionReq::parse(">=5.0.0").unwrap(),
@@ -174,7 +174,7 @@ fn validate_passes_dependency_checks_then_fails_on_unreachable_qpkg_url() {
 
     let shared_package = SharedPackageConfig {
         config: package.clone(),
-        restored_dependencies: HashMap::from([(dep_id, locked(restored_version))]),
+        restored_dependencies: BTreeMap::from([(dep_id, locked(restored_version))]),
         env: Default::default(),
     };
 

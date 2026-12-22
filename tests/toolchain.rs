@@ -5,7 +5,7 @@
 #[path = "support/mod.rs"]
 mod support;
 
-use std::{collections::HashMap, fs::File, io::Cursor, path::PathBuf};
+use std::{collections::BTreeMap, fs::File, io::Cursor, path::PathBuf};
 
 use qpm_cli::{
     models::toolchain::{ToolchainData, write_toolchain_file},
@@ -50,7 +50,7 @@ fn toolchain_rebases_includes_and_lists_binaries() {
     depend_on(&mut root, "b", "^2");
     let shared = SharedPackageConfig {
         config: root,
-        restored_dependencies: HashMap::from([
+        restored_dependencies: BTreeMap::from([
             (id("a"), locked(a.version.clone())),
             (id("b"), locked(b.version.clone())),
         ]),

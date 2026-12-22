@@ -2,7 +2,7 @@ mod mocks;
 #[path = "support/mod.rs"]
 mod support;
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use qpm_cli::models::package::SharedPackageConfigExtensions;
 use qpm_package::models::{
@@ -45,7 +45,7 @@ fn to_mod_json_excludes_dependency_whose_resolved_config_has_no_qmod_download_ur
     let package = PackageConfig {
         id: DependencyId("my-mod".to_string()),
         version: Version::new(1, 0, 0),
-        dependencies: HashMap::from([(
+        dependencies: BTreeMap::from([(
             dep_id.clone(),
             PackageDependency {
                 version_range: VersionReq::STAR,
@@ -58,7 +58,7 @@ fn to_mod_json_excludes_dependency_whose_resolved_config_has_no_qmod_download_ur
 
     let shared_package = SharedPackageConfig {
         config: package,
-        restored_dependencies: HashMap::from([(dep_id, locked(restored_version))]),
+        restored_dependencies: BTreeMap::from([(dep_id, locked(restored_version))]),
         env: Default::default(),
     };
 
@@ -95,7 +95,7 @@ fn to_mod_json_includes_dependency_once_its_resolved_config_has_a_qmod_download_
     let package = PackageConfig {
         id: DependencyId("my-mod".to_string()),
         version: Version::new(1, 0, 0),
-        dependencies: HashMap::from([(
+        dependencies: BTreeMap::from([(
             dep_id.clone(),
             PackageDependency {
                 version_range: VersionReq::STAR,
@@ -108,7 +108,7 @@ fn to_mod_json_includes_dependency_once_its_resolved_config_has_a_qmod_download_
 
     let shared_package = SharedPackageConfig {
         config: package,
-        restored_dependencies: HashMap::from([(dep_id.clone(), locked(restored_version))]),
+        restored_dependencies: BTreeMap::from([(dep_id.clone(), locked(restored_version))]),
         env: Default::default(),
     };
 
@@ -145,7 +145,7 @@ fn to_mod_json_excludes_dependency_explicitly_marked_qmod_none_even_with_a_downl
     let package = PackageConfig {
         id: DependencyId("my-mod".to_string()),
         version: Version::new(1, 0, 0),
-        dependencies: HashMap::from([(
+        dependencies: BTreeMap::from([(
             dep_id.clone(),
             PackageDependency {
                 version_range: VersionReq::STAR,
@@ -158,7 +158,7 @@ fn to_mod_json_excludes_dependency_explicitly_marked_qmod_none_even_with_a_downl
 
     let shared_package = SharedPackageConfig {
         config: package,
-        restored_dependencies: HashMap::from([(dep_id, locked(restored_version))]),
+        restored_dependencies: BTreeMap::from([(dep_id, locked(restored_version))]),
         env: Default::default(),
     };
 

@@ -1,7 +1,7 @@
 #[path = "support/mod.rs"]
 mod support;
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use qpm_cli::models::package::{PackageConfigExtensions, SharedPackageConfigExtensions};
 use qpm_package::models::{
@@ -43,14 +43,14 @@ fn restored(env: &[(&str, &str)]) -> SharedDependencyInfo {
 fn get_env_merges_dependencies_and_local_env_wins() {
     let shared = SharedPackageConfig {
         config: PackageConfig::default(),
-        restored_dependencies: HashMap::from([
+        restored_dependencies: BTreeMap::from([
             (
                 DependencyId("a".into()),
                 restored(&[("FROM_A", "a"), ("OVERRIDDEN", "a")]),
             ),
             (DependencyId("b".into()), restored(&[("FROM_B", "b")])),
         ]),
-        env: HashMap::from([
+        env: BTreeMap::from([
             ("OVERRIDDEN".to_string(), "local".to_string()),
             ("LOCAL".to_string(), "local".to_string()),
         ]),
@@ -60,7 +60,7 @@ fn get_env_merges_dependencies_and_local_env_wins() {
 
     assert_eq!(
         env,
-        HashMap::from([
+        BTreeMap::from([
             ("FROM_A".to_string(), "a".to_string()),
             ("FROM_B".to_string(), "b".to_string()),
             ("OVERRIDDEN".to_string(), "local".to_string()),
