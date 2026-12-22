@@ -1,5 +1,6 @@
 use crate::utils::json;
 use color_eyre::eyre::{Context, Result, bail};
+use itertools::Itertools;
 use qpm_package::models::package::PackageConfig;
 use qpm_package::models::qpkg::{QPKG_JSON, QpkgManifest};
 use std::io::{Read, Seek, Write};
@@ -280,7 +281,11 @@ impl<T: Write + Seek> QpkgFile<T> {
         let shared_dir = config.shared_directory.clone();
 
         // Add header files using the config's shared directory path
-        for (path, content) in headers {
+        // Sorted so the archive layout is consistent regardless of input order
+        for (path, content) in headers
+            .into_iter()
+            .sorted_by(|(a, _), (b, _)| a.as_ref().cmp(b.as_ref()))
+        {
             let full_path = shared_dir.join(path.as_ref());
             zip.start_file_from_path(&full_path, options)
                 .context("Failed to start header file in QPKG")?;
@@ -292,7 +297,10 @@ impl<T: Write + Seek> QpkgFile<T> {
         let mut files = Vec::new();
 
         // Add binary files in bin directory
-        for (path, content) in binaries {
+        for (path, content) in binaries
+            .into_iter()
+            .sorted_by(|(a, _), (b, _)| a.as_ref().cmp(b.as_ref()))
+        {
             let bin_path = Path::new("bin").join(path.as_ref());
             zip.start_file_from_path(&bin_path, options)
                 .context("Failed to start binary file in QPKG")?;
