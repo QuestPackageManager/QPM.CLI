@@ -1,4 +1,8 @@
-use std::{collections::HashMap, fs::File, path::PathBuf};
+use std::{
+    collections::HashMap,
+    fs::File,
+    path::{Path, PathBuf},
+};
 
 use color_eyre::eyre::{Context, ContextCompat, Result};
 use itertools::Itertools;
@@ -34,6 +38,17 @@ pub struct ToolchainData {
     pub linked_binaries: HashMap<DependencyId, Vec<PathBuf>>,
 }
 
+/// Formats a path with forward slashes, since CMake treats backslashes as escapes.
+/// Only converts on Windows, as a backslash is a valid file name character elsewhere.
+fn cmake_path(path: impl AsRef<Path>) -> String {
+    let path = path.as_ref().to_string_lossy();
+    if cfg!(windows) {
+        path.replace('\\', "/")
+    } else {
+        path.into_owned()
+    }
+}
+
 pub fn write_toolchain_file(
     shared_config: &SharedPackageConfig,
     repo: &impl Repository,
@@ -54,12 +69,7 @@ pub fn write_toolchain_file(
                 let package_id = dep_config.id.clone();
                 // Prepend the extern dir and package id to the include paths
                 let prepend_path = |dir: &String| {
-                    extern_dir
-                        .join("includes")
-                        .join(&package_id.0)
-                        .join(dir)
-                        .to_string_lossy()
-                        .to_string()
+                    cmake_path(extern_dir.join("includes").join(&package_id.0).join(dir))
                 };
 
                 let Some(mut compile_options) = dep_config.compile_options else {
@@ -142,7 +152,7 @@ pub fn write_toolchain_file(
                 let binaries = collect_files_of_package
                     .binaries
                     .into_iter()
-                    .map(|bin| extern_binaries.join(bin.file_name().unwrap()))
+                    .map(|bin| cmake_path(extern_binaries.join(bin.file_name().unwrap())).into())
                     .collect_vec();
 
                 Ok((dep_id.clone(), binaries))
@@ -160,12 +170,12 @@ pub fn write_toolchain_file(
 
     let toolchain = ToolchainData {
         compile_options,
-        extern_dir,
-        libs_dir,
-        include_dir,
-        shared_dir,
+        extern_dir: cmake_path(extern_dir).into(),
+        libs_dir: cmake_path(libs_dir).into(),
+        include_dir: cmake_path(include_dir).into(),
+        shared_dir: cmake_path(shared_dir).into(),
 
-        build_out,
+        build_out: cmake_path(build_out).into(),
 
         linked_binaries,
 

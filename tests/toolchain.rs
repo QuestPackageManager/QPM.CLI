@@ -5,7 +5,7 @@
 #[path = "support/mod.rs"]
 mod support;
 
-use std::{collections::BTreeMap, fs::File, io::Cursor, path::PathBuf};
+use std::{collections::BTreeMap, io::Cursor, path::PathBuf};
 
 use qpm_cli::{
     models::toolchain::{ToolchainData, write_toolchain_file},
@@ -59,7 +59,10 @@ fn toolchain_rebases_includes_and_lists_binaries() {
 
     let path = out.path().join("toolchain.json");
     write_toolchain_file(&shared, &repo, &path, &repo).unwrap();
-    let toolchain: ToolchainData = serde_json::from_reader(File::open(&path).unwrap()).unwrap();
+    let raw = std::fs::read_to_string(&path).unwrap();
+    // comparing `PathBuf`s wouldn't catch this, Windows treats both separators as equal
+    assert!(!raw.contains('\\'), "CMake needs forward slashes: {raw}");
+    let toolchain: ToolchainData = serde_json::from_str(&raw).unwrap();
 
     let sorted = |v: Option<Vec<String>>| {
         let mut v = v.unwrap_or_default();
