@@ -75,7 +75,7 @@ jobs:
             target: x86_64-unknown-linux-musl
 
           # Apple Silicon only; Intel macs are not supported
-          - os: macos-15
+          - os: macos-26
             file-name: qpm2
             suffix: macos-arm64
             # target: aarch64-apple-darwin
