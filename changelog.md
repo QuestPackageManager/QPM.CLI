@@ -26,7 +26,7 @@ This page is a summary. The [README](https://github.com/QuestPackageManager/QPM.
 
 - **Verified restores.** Every download is checked against the registry's checksum. The checksum is also saved in your lock file, so a restore fails if a locked package has changed. [Details](https://github.com/QuestPackageManager/QPM.CLI/blob/v2.0.0/README.md#integrity-checks)
 - **Automatic linking.** The binaries of your dependencies' own dependencies are now restored and linked for you. [Details](https://github.com/QuestPackageManager/QPM.CLI/blob/v2.0.0/README.md#dev-dependencies)
-- **Automatic restore.** Commands that rely on the lock file, such as `qpm2 build` and `qpm2 qmod zip`, restore first if it's missing or doesn't match `qpm2.json`. [Details](https://github.com/QuestPackageManager/QPM.CLI/blob/v2.0.0/README.md#automatic-restore)
+- **Automatic restore.** Commands that rely on the lock file, such as `qpm2 build` and `qpm2 qmod zip`, restore first if it's missing or doesn't match `qpm2.json`.
 - **Offline mode.** Add `--offline` to any command to use only the packages in your cache. [Details](https://github.com/QuestPackageManager/QPM.CLI/blob/v2.0.0/README.md#working-offline-and-the-cache)
 
 ### Building
