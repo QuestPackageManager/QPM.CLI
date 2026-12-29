@@ -170,7 +170,7 @@ const outBinaries = qpm2Bin
   ? [
       (isAbsolute(qpm2Bin)
         ? qpm2Bin
-        : join(qpm1.dependenciesDir, "build", qpm2Bin)).replaceAll("\\", "/"),
+        : join("build", qpm2Bin)).replaceAll("\\", "/"),
     ]
   : [];
 const compileOptions = qpm1.info.additionalData?.compileOptions;

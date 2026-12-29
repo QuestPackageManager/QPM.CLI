@@ -67,7 +67,7 @@ fn migrate_then_read() -> color_eyre::Result<()> {
     );
     assert_eq!(
         package.workspace.out_binaries,
-        Some(vec!["extern/build/libmymod.so".into()])
+        Some(vec!["build/libmymod.so".into()])
     );
     assert_eq!(package.workspace.cmake, Some(true));
     assert_eq!(
