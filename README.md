@@ -66,27 +66,35 @@ From there you can [package a `.qmod`](#packaging-a-qmod) for players, [publish 
 
 ## Migrating from QPM v1
 
-QPM 2 does not read v1's `qpm.json` and `qpm.shared.json`. Convert your project from its root folder:
+These steps work for you or an AI coding agent. Every project is set up differently, so how you do each one is up to you. For examples, see the [beatsaber-hook](https://github.com/QuestPackageManager/beatsaber-hook/pull/75) and [SongCore](https://github.com/raineaeternal/Quest-SongCore/pull/94) migrations.
 
-```bash
-qpm2 migrate
-```
-
-This writes `qpm2.json` and leaves the original files alone. Use `--input <file>` if your config is somewhere else, and `--force` to overwrite an existing `qpm2.json`.
-
-Next:
-
-1. Review `qpm2.json`, and fill in `description`, `author` and `license`, which v1 didn't have.
-2. Run `qpm2 restore` to create `qpm2.shared.json`.
-3. Delete `qpm.json` and `qpm.shared.json` once you're happy with the result.
-
-**Carried over:** package identity and metadata, dependencies (v1 private dependencies become `devDependencies`), workspace scripts, compile options, qmod settings, the NDK requirement, and each dependency's qmod inclusion mode.
-
-**Not carried over:** release/debug/static binary links, sub-folder overrides, branch-name pinning, the `cppFeatures` compile option, and the per-dependency `libType`, `localPath` and `extraFiles` modifiers. If you used any of these, update your project by hand.
-
-Migration stops with an error if a compile include path is outside your `sharedDir`. Fix the path in `qpm.json` and run it again.
-
-`qpm2` keeps its own config and cache, so you can have v1 and v2 installed at the same time.
+1. **Convert the config.** Run `qpm2 migrate` to create `qpm2.json` from `qpm.json`, and review the result.
+   - `migrate` assumes your library is built to `build/`. If it isn't, change `workspace.outBinaries`.
+   - These settings aren't converted: release, debug and static binary links, sub-folder overrides, branch names, `cppFeatures`, and the per-dependency `libType`, `localPath` and `extraFiles`.
+2. **Restore your dependencies.** Packages come from a new registry, where available versions may differ.
+   - Dependencies with `"private": true` go in `devDependencies`. `migrate` moves them for you.
+   - Packages that depend on yours now get everything in `dependencies` too, so move anything else they don't need to `devDependencies`.
+   - Dependencies with a `.qmod` are required by your mod unless you say otherwise, and dev dependencies are included. See [Qmod dependencies](#qmod-dependencies).
+3. **Update the mod template.** `${mod_name}` and `${binary}` are no longer replaced in `mod.template.json`.
+   - Set `packageId` to `${game_id}` and `packageVersion` to `${game_version}`. `bs-cordl` provides both, so they always match the game version you build for.
+4. **Update CMake.** `qpm_defines.cmake` and `extern.cmake` are no longer generated. QPM writes a [toolchain file](#toolchain-file-and-cmake) instead.
+   - The old files also set up the NDK and defined `COMPILE_ID`, `MOD_ID`, `MOD_VERSION` and `recurse_files()`. Your project now needs its own.
+   - Keep the same `MOD_ID` value. v1 took it from the mod's name without spaces, not from the package id, and `qpm2.json` has no name field.
+5. **Update C++ includes.** Dependency headers no longer have `shared/` in their path.
+   - Projects that use your headers need the same change.
+6. **Update scripts.** The command is now `qpm2`.
+   - Scripts that use files from a dependency, such as `mod-scripts`, also need `shared/` removed from their paths.
+7. **Update GitHub Actions.** QPM 2 needs [`qpm-action@v2`](https://github.com/Fernthedev/qpm-action/tree/v2).
+   - **Removed inputs:** `qpm_release_bin`, `qpm_debug_bin`, `qpm_qmod` and `cache_lockfile`.
+   - **Changed input:** `publish` only accepts `late` or `now`. `publish: false` is now an error, so remove it if you don't want to publish.
+   - **New inputs:** `upload_release`, `upload_qmod` and `upload_binaries` control what goes on the GitHub release. The defaults suit most projects.
+   - **Simpler setup:** `version` and `tag` come from the Git tag, and `workflow_token` is optional. The NDK is set up for you, so you don't need to create `ndkpath.txt`.
+   - **Publishing:** the action builds the `.qpkg`, uploads it with your `.qmod` and `outBinaries`, then publishes. It needs the `contents: write` permission. Upload debug binaries yourself.
+   - Don't change `qpm2.json` after the action runs, or publishing will fail.
+8. **Remove the v1 files.** `qpm2.json` and `qpm2.shared.json` replace `qpm.json` and `qpm.shared.json`.
+   - If you ignore `*.cmake` in Git, make an exception for `qpm-toolchain.cmake`.
+9. **Test.** Check that `qpm2 qmod zip` and `qpm2 qpkg` succeed, and that your mod works in game.
+   - `qpm2` keeps its own config and cache, so you can have v1 and v2 installed at the same time.
 
 ## Package configuration
 
@@ -96,70 +104,6 @@ A project is described by two files. Commit both.
 |---|---|
 | `qpm2.json` | Your package's config, which you edit |
 | `qpm2.shared.json` | The lock file: the exact dependency versions and checksums, written by `qpm2 restore` |
-
-A full `qpm2.json` looks like this:
-
-```json
-{
-  "$schema": "https://raw.githubusercontent.com/QuestPackageManager/QPM.Package/refs/heads/main/qpm.schema.json",
-  "configVersion": "2.0.0",
-  "id": "my-mod",
-  "version": "1.0.0",
-  "additionalData": {
-    "description": "My awesome mod",
-    "author": "Your Name",
-    "license": "MIT",
-    "url": "https://github.com/user/my-mod"
-  },
-  "workspace": {
-    "scripts": {
-      "build": ["cmake --build build"],
-      "clean": ["cmake -E rm -rf build"]
-    },
-    "env": {
-      "BUILD_FLAVOR": "release"
-    },
-    "ndk": "^26.0.0",
-    "outBinaries": ["build/libmy-mod.so"],
-    "toolchainOut": "toolchain.json"
-  },
-  "qmod": {
-    "id": "MyMod",
-    "output": "MyMod.qmod",
-    "searchDirs": ["build", "extern/libs"],
-    "includeFiles": [],
-    "downloadUrl": "https://github.com/user/my-mod/releases/download/v1.0.0/MyMod.qmod"
-  },
-  "dependencies": {
-    "beatsaber-hook": { "versionRange": "^6.0.0" }
-  },
-  "devDependencies": {},
-  "dependenciesDirectory": "extern",
-  "sharedDirectory": "shared",
-  "compileOptions": {
-    "cppFlags": ["-DMY_MOD_API"]
-  }
-}
-```
-
-| Field | Meaning |
-|---|---|
-| `id`, `version` | Package identity. The version must be semantic (`major.minor.patch`) |
-| `additionalData` | Description, author, license and project URL |
-| `workspace.scripts` | Named commands, see [Building](#building) |
-| `workspace.env` | Shared key/value pairs, see [Environment variables](#environment-variables) |
-| `workspace.ndk` | The NDK version range you need, see [NDK management](#ndk-management) |
-| `workspace.outBinaries` | Built binaries to put in your `.qpkg`. Leave it out for header-only packages |
-| `workspace.toolchainOut` | Where to write the [toolchain file](#toolchain-file-and-cmake) |
-| `qmod` | Settings for [your `.qmod`](#packaging-a-qmod) |
-| `dependencies`, `devDependencies` | See [Dependencies](#dependencies) |
-| `dependenciesDirectory` | Where dependencies are restored to, usually `extern` |
-| `sharedDirectory` | The headers you share with packages that depend on yours |
-| `compileOptions` | Flags and include paths **for packages that depend on yours**: `cFlags`, `cppFlags`, `includePaths` and `systemIncludes`. Paths are relative to your `sharedDirectory` |
-
-The `$schema` line gives you completion and validation in editors such as VS Code.
-
-To change values from the command line, use `qpm2 package edit --version <version>` or `qpm2 package edit-extra`. `qpm2 package format` rewrites both files with standard formatting.
 
 ## Dependencies
 
@@ -188,12 +132,6 @@ qpm2 restore --update
 ```
 
 To see what your project resolves to, run `qpm2 collapse`. Add `--env` to include the [environment variables](#environment-variables) each package provides.
-
-### Automatic restore
-
-`qpm2 build`, `qpkg`, `qmod manifest`, `qmod zip` and `publish` all rely on the lock file. If it's missing or no longer matches `qpm2.json`, they run a restore first, so you don't have to remember to.
-
-This works like `qpm2 restore`: any change to `qpm2.json` makes QPM pick versions again, which can move you to newer versions within your ranges. The exceptions are `qpm2 package edit` and `edit-extra`, which update both files.
 
 ### Integrity checks
 
@@ -498,17 +436,15 @@ Settings are saved in a global file, which `qpm2 config location` shows. A `qpm.
 
 ## Using QPM in CI
 
-With `qpm2` in the `PATH`, a typical GitHub Actions job is:
+On GitHub Actions, use [`qpm-action`](https://github.com/Fernthedev/qpm-action/tree/v2). It installs QPM, restores and caches your dependencies, and sets up the NDK:
 
 ```yaml
-- name: Restore dependencies
-  run: qpm2 restore
-
-- name: Set up the NDK
-  run: qpm2 ndk resolve -d
-
-- name: Build and package
-  run: qpm2 qmod zip
+steps:
+  - uses: actions/checkout@v4
+  - uses: Fernthedev/qpm-action@v2
+  - run: qpm2 qmod zip
 ```
+
+It can also publish your package when you push a version tag. See its README for the options.
 
 Commit `qpm2.shared.json` so that CI uses the same versions as you. QPM prints a warning if it has to resolve versions again in CI.

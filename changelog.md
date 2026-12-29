@@ -101,7 +101,7 @@ qpm2 restore
 
 This writes `qpm2.json` and `qpm2.shared.json` next to your original files, which aren't changed. Review `qpm2.json` and fill in `description`, `author` and `license`, which v1 didn't have.
 
-Some v1 settings can't be converted, including static and debug binary links, sub-folder overrides and branch-name pinning. See the [migration guide](https://github.com/QuestPackageManager/QPM.CLI/blob/v2.0.0/README.md#migrating-from-qpm-v1) for the full list.
+You also need to update your CMake files, C++ includes and GitHub Actions, and some v1 settings can't be converted. The [migration guide](https://github.com/QuestPackageManager/QPM.CLI/blob/v2.0.0/README.md#migrating-from-qpm-v1) lists the steps.
 
 ## Contributors
 
