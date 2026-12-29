@@ -228,7 +228,11 @@ impl SharedPackageConfigExtensions for SharedPackageConfig {
                 version_range: result.dependency.version_range.clone(),
                 id: result.restored_config.id.0.clone(),
                 mod_link: result.restored_config.qmod.download_url.clone(),
-                required: Some(result.dependency.qmod == Some(QmodDependencyMode::Required)),
+                // required unless the dependency says otherwise
+                required: Some(
+                    result.dependency.qmod.clone().unwrap_or_default()
+                        == QmodDependencyMode::Required,
+                ),
             })
             .collect();
 

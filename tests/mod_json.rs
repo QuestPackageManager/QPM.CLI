@@ -99,7 +99,8 @@ fn to_mod_json_includes_dependency_once_its_resolved_config_has_a_qmod_download_
             dep_id.clone(),
             PackageDependency {
                 version_range: VersionReq::STAR,
-                qmod: Some(QmodDependencyMode::Required),
+                // unset means required
+                qmod: None,
                 ..Default::default()
             },
         )]),
