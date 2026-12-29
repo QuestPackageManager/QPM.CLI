@@ -3,11 +3,11 @@ use std::{fs::File, io::BufReader, path::PathBuf};
 
 use clap::Args;
 use color_eyre::eyre::{Context, bail};
-use qpm_package::models::package::PackageConfig;
+use qpm_package::models::{package::PackageConfig, shared_package::SharedPackageConfig};
 
 use crate::{models::package::PackageConfigExtensions, terminal::colors::QPMColor};
 
-use super::{Command, restore::read_or_restore};
+use super::{Command, restore::SharedPackageRestoreExtensions};
 
 #[derive(Args, Debug, Clone)]
 pub struct InstallCommand {
@@ -87,7 +87,8 @@ impl InstallCommand {
 
     fn local_install(&self, ctx: &QpmContext) -> Result<(), color_eyre::eyre::Error> {
         println!("Publishing package to local file repository");
-        let (shared_package, _) = read_or_restore(ctx, &PackageConfig::read(".")?)?;
+        let (shared_package, _) =
+            SharedPackageConfig::read_or_restore(ctx, &PackageConfig::read(".")?)?;
         let project_folder = PathBuf::from(".").canonicalize()?;
         let binaries = shared_package
             .config

@@ -58,26 +58,31 @@ impl Command for RestoreCommand {
     }
 }
 
-/// Reads qpm2.shared.json for a command that depends on it, first restoring if it's missing or
-/// out of date with qpm2.json (`package`).
-///
-/// The returned flag is true if a restore was needed. Unlike `qpm2 restore`, this doesn't
-/// validate the NDK, since not every command reading the lock file uses one.
-pub(crate) fn read_or_restore(
-    ctx: &QpmContext,
-    package: &PackageConfig,
-) -> Result<(SharedPackageConfig, bool)> {
-    if SharedPackageConfig::exists(".") {
-        let shared_package = SharedPackageConfig::read(".")?;
-        if !needs_restore(Some(&shared_package), package) {
-            return Ok((shared_package, false));
-        }
-    }
+/// Restoring lock files on demand. Lives here rather than in `models`, which shouldn't depend on
+/// commands.
+pub(crate) trait SharedPackageRestoreExtensions: Sized {
+    /// Reads qpm2.shared.json for a command that depends on it, first restoring if it's missing
+    /// or out of date with qpm2.json (`package`).
+    ///
+    /// The returned flag is true if a restore was needed. Unlike `qpm2 restore`, this doesn't
+    /// validate the NDK, since not every command reading the lock file uses one.
+    fn read_or_restore(ctx: &QpmContext, package: &PackageConfig) -> Result<(Self, bool)>;
+}
 
-    println!("{QPM_SHARED_JSON} is missing or out of date with {QPM_JSON}, restoring");
-    let shared_package = restore_package(ctx, package.clone(), false)
-        .with_context(|| format!("Unable to bring {QPM_SHARED_JSON} up to date"))?;
-    Ok((shared_package, true))
+impl SharedPackageRestoreExtensions for SharedPackageConfig {
+    fn read_or_restore(ctx: &QpmContext, package: &PackageConfig) -> Result<(Self, bool)> {
+        if Self::exists(".") {
+            let shared_package = Self::read(".")?;
+            if !needs_restore(Some(&shared_package), package) {
+                return Ok((shared_package, false));
+            }
+        }
+
+        println!("{QPM_SHARED_JSON} is missing or out of date with {QPM_JSON}, restoring");
+        let shared_package = restore_package(ctx, package.clone(), false)
+            .with_context(|| format!("Unable to bring {QPM_SHARED_JSON} up to date"))?;
+        Ok((shared_package, true))
+    }
 }
 
 /// Restores `package` into the current directory and writes the lock file. Uses the locked

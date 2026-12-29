@@ -1,7 +1,7 @@
 use crate::context::QpmContext;
 use clap::{Args, ValueEnum};
 use color_eyre::{Section, eyre::eyre};
-use qpm_package::models::package::PackageConfig;
+use qpm_package::models::{package::PackageConfig, shared_package::SharedPackageConfig};
 
 use crate::{
     models::{config::get_publish_keyring, package::PackageConfigExtensions},
@@ -10,7 +10,7 @@ use crate::{
     terminal::colors::QPMColor,
 };
 
-use super::{Command, restore::read_or_restore};
+use super::{Command, restore::SharedPackageRestoreExtensions};
 
 #[derive(ValueEnum, Debug, Clone)]
 enum Backend {
@@ -35,7 +35,7 @@ pub struct PublishCommand {
 impl Command for PublishCommand {
     fn execute(self, ctx: &QpmContext) -> color_eyre::Result<()> {
         let package = PackageConfig::read(".")?;
-        let (shared_package, _) = read_or_restore(ctx, &package)?;
+        let (shared_package, _) = SharedPackageConfig::read_or_restore(ctx, &package)?;
         let qpackages = QPMRepository::new(ctx.online_agent()?.clone());
 
         let publisher = PackagePublisher::validate(

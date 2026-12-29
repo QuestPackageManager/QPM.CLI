@@ -12,14 +12,15 @@ use std::path::PathBuf;
 use clap::Args;
 use color_eyre::eyre::{Context, ContextCompat};
 use qpm_package::{
-    extensions::workspace::WorkspaceConfigExtensions, models::package::PackageConfig,
+    extensions::workspace::WorkspaceConfigExtensions,
+    models::{package::PackageConfig, shared_package::SharedPackageConfig},
 };
 
 use crate::{
     commands::{
         ndk::{Ndk, ResolveArgs},
         qmod::zip,
-        restore::read_or_restore,
+        restore::SharedPackageRestoreExtensions,
         scripts,
     },
     models::package::PackageConfigExtensions,
@@ -70,7 +71,7 @@ impl Command for BuildCommand {
 
         let args = self.args.unwrap_or_default();
 
-        let (_, restored) = read_or_restore(ctx, &package)?;
+        let (_, restored) = SharedPackageConfig::read_or_restore(ctx, &package)?;
         if restored {
             if self.ndk_resolve {
                 let ndk = Ndk {
