@@ -116,10 +116,6 @@ qpm2 dependency remove beatsaber-hook
 qpm2 restore                             # download and apply
 ```
 
-`qpm2 add` is short for `qpm2 dependency add`. It only edits `qpm2.json`. Run `qpm2 restore` afterwards to download the package, or let the next command that needs it do so (see [Automatic restore](#automatic-restore)).
-
-### Restoring
-
 `qpm2 restore` picks the newest versions that satisfy every requirement, including those of your dependencies' own dependencies. If there's no valid combination, it explains the conflict. It then puts everything in your project:
 
 - Headers in `extern/includes/<id>/`
