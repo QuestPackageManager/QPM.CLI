@@ -208,3 +208,21 @@ fn package_edit_keeps_outdated_lock_file_outdated() {
         PackageConfig::read(&dir).unwrap()
     );
 }
+
+/// `qmod create` writes a template `qmod manifest` can fill in completely, and the manifest
+/// restores the outdated workspace and lists its dependency as required
+#[test]
+fn created_qmod_template_produces_a_complete_manifest() {
+    let (root, cache) = (tempdir().unwrap(), tempdir().unwrap());
+    let (user, dir) = outdated_workspace(root.path(), cache.path());
+    run_qpm(&user, &dir, &["qmod", "create"]).unwrap();
+    run_qpm(&user, &dir, &["qmod", "manifest", "--offline"]).unwrap();
+    assert_restored(&dir);
+
+    let manifest = fs::read_to_string(dir.join("mod.json")).unwrap();
+    assert!(!manifest.contains("${"), "{manifest}");
+    let manifest: serde_json::Value = serde_json::from_str(&manifest).unwrap();
+    assert_eq!(manifest["name"], "app");
+    assert_eq!(manifest["dependencies"][0]["id"], "libdep");
+    assert_eq!(manifest["dependencies"][0]["required"], true);
+}

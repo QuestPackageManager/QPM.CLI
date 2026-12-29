@@ -57,7 +57,8 @@ pub(crate) fn execute_qmod_create_operation(
 
     let json = ModJson {
         schema_version,
-        name: "${mod_name}".to_string(),
+        // there is no separate name in qpm2.json, so start from the id
+        name: "${mod_id}".to_string(),
         id: "${mod_id}".to_string(),
         author: create_parameters
             .author
