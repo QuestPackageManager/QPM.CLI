@@ -8,10 +8,10 @@ use clap::Args;
 use itertools::Itertools;
 
 use qpm_package::extensions::workspace::WorkspaceConfigExtensions;
-use qpm_package::models::shared_package::SharedPackageConfig;
 use qpm_qmod::models::mod_json::ModJson;
 
 use crate::commands::qmod::manifest::{ManifestQmodOperationArgs, generate_qmod_manifest};
+use crate::commands::restore::read_or_restore;
 use crate::commands::scripts;
 use crate::models::mod_json::ModJsonExtensions;
 use crate::models::package::PackageConfigExtensions;
@@ -92,7 +92,7 @@ pub(crate) fn execute_qmod_zip_operation(
     additional_include_folders: Vec<PathBuf>,
 ) -> Result<()> {
     let package = PackageConfig::read(".")?;
-    let shared_package = SharedPackageConfig::read(".")?;
+    let (shared_package, _) = read_or_restore(ctx, &package)?;
 
     let new_manifest = match build_parameters.import {
         Some(import_path) => {

@@ -5,9 +5,15 @@
 #[path = "support/mod.rs"]
 mod support;
 
-use std::fs;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
-use qpm_cli::models::package_files::PackageIdPath;
+use qpm_cli::models::{
+    config::UserConfig, package::PackageConfigExtensions, package_files::PackageIdPath,
+};
+use qpm_package::models::{package::PackageConfig, shared_package::SharedPackageConfig};
 use semver::Version;
 use support::{depend_on, id, package, qpkg_bytes, run_qpm, user_config, workspace};
 use tempfile::tempdir;
@@ -142,4 +148,63 @@ fn qmod_zip_missing_file_errors() {
 fn command_is_named_qpm2() {
     use clap::CommandFactory;
     assert_eq!(qpm_cli::commands::Opt::command().get_name(), "qpm2");
+}
+
+/// A workspace restored before `libdep` (installed in the cache, with a qmod link) was added to
+/// its qpm2.json, so the lock file is out of date
+fn outdated_workspace(root: &Path, cache: &Path) -> (UserConfig, PathBuf) {
+    let user = user_config(cache);
+    let mut dep = package("libdep", Version::new(1, 0, 0), Some(&["liblibdep.so"]));
+    dep.qmod.download_url = Some("https://example.invalid/libdep.qmod".into());
+    let qpkg = root.join("libdep.qpkg");
+    fs::write(&qpkg, qpkg_bytes(&dep)).unwrap();
+    run_qpm(&user, root, &["install", "--path", qpkg.to_str().unwrap()]).unwrap();
+
+    let mut config = package("app", Version::new(1, 0, 0), None);
+    let dir = workspace(root, &config);
+    run_qpm(&user, &dir, &["restore", "--offline"]).unwrap();
+    depend_on(&mut config, "libdep", "^1.0.0");
+    config.write(&dir).unwrap();
+    (user, dir)
+}
+
+fn assert_restored(dir: &Path) {
+    let shared = SharedPackageConfig::read(dir).unwrap();
+    assert!(shared.restored_dependencies.contains_key(&id("libdep")));
+    assert_eq!(shared.config, PackageConfig::read(dir).unwrap());
+    assert!(dir.join("extern/libs/liblibdep.so").exists());
+}
+
+/// Regression: `build` locked the new config without resolving the added dependency
+#[test]
+fn build_restores_added_dependency() {
+    let (root, cache) = (tempdir().unwrap(), tempdir().unwrap());
+    let (user, dir) = outdated_workspace(root.path(), cache.path());
+    run_qpm(&user, &dir, &["build", "--offline"]).unwrap();
+    assert_restored(&dir);
+}
+
+/// A lock file whose config matches but which lacks a dependency, as older builds wrote
+#[test]
+fn restore_repairs_lock_file_missing_a_dependency() {
+    let (root, cache) = (tempdir().unwrap(), tempdir().unwrap());
+    let (user, dir) = outdated_workspace(root.path(), cache.path());
+    let mut shared = SharedPackageConfig::read(&dir).unwrap();
+    shared.config = PackageConfig::read(&dir).unwrap();
+    shared.write(&dir).unwrap();
+
+    run_qpm(&user, &dir, &["restore", "--offline"]).unwrap();
+    assert_restored(&dir);
+}
+
+/// Editing the version must not mark an out of date lock file as current
+#[test]
+fn package_edit_keeps_outdated_lock_file_outdated() {
+    let (root, cache) = (tempdir().unwrap(), tempdir().unwrap());
+    let (user, dir) = outdated_workspace(root.path(), cache.path());
+    run_qpm(&user, &dir, &["package", "edit", "--version", "2.0.0"]).unwrap();
+    assert_ne!(
+        SharedPackageConfig::read(&dir).unwrap().config,
+        PackageConfig::read(&dir).unwrap()
+    );
 }

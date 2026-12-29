@@ -8,13 +8,14 @@ use color_eyre::{
     eyre::{Context, Result, eyre},
 };
 use qpm_package::models::{
-    package::PackageConfig,
+    package::{PackageConfig, QPM_JSON},
     shared_package::{QPM_SHARED_JSON, SharedPackageConfig},
 };
 use semver::Version;
 
 use crate::{
-    models::package::PackageConfigExtensions, services::restore::PackageRestorer,
+    models::package::PackageConfigExtensions,
+    services::{restore::PackageRestorer, semver::req_to_range},
     terminal::colors::QPMColor,
 };
 
@@ -49,69 +50,7 @@ pub(crate) fn is_ignored() -> bool {
 impl Command for RestoreCommand {
     fn execute(self, ctx: &QpmContext) -> color_eyre::Result<()> {
         let package = PackageConfig::read(".").context("Unable to restore dependencies")?;
-        // optionally does not exist
-        let mut shared_package_opt = SharedPackageConfig::exists(".")
-            .then(|| SharedPackageConfig::read("."))
-            .transpose()?;
-
-        let mut repo = ctx.repositories()?;
-
-        // only update if:
-        // manually
-        // no qpm2.shared.json
-        // dependencies have been updated
-        let unlocked = self.update || is_modified(&shared_package_opt, &package);
-
-        if !unlocked && is_ignored() {
-            eprintln!("It seems that the current repository has {QPM_SHARED_JSON} ignored. ");
-            eprintln!(
-                "Please commit it to avoid inconsistent dependency resolving. git add {QPM_SHARED_JSON} --force"
-            );
-        }
-
-        if unlocked && env::var("CI") == Ok("true".to_string()) {
-            eprintln!("Running in CI and using unlocked resolve, this seems like a bug!");
-            eprintln!(
-                "Make sure {QPM_SHARED_JSON} is not gitignore'd and is committed in the repository"
-            );
-        }
-
-        // TODO: sanity check. This used to also require the requested triplet to be
-        // present in shared_package.locked_triplet before taking the locked-resolve path;
-        // now that there's a single config, `!unlocked` (driven by is_modified) is the only
-        // gate. Confirm this still behaves correctly for a shared package restored under
-        // the old multi-triplet format or otherwise missing restored_dependencies.
-        let restorer = match &mut shared_package_opt {
-            // locked resolve
-            // only if shared_package is Some() and locked
-            Some(shared_package) if !unlocked => {
-                // if the same, restore as usual
-                println!("Using lock file for restoring");
-
-                // update config
-                shared_package.config = package;
-
-                PackageRestorer::locked_resolve(shared_package, &repo)?
-            }
-            // Unlocked resolve
-            _ => {
-                println!("Resolving packages");
-
-                PackageRestorer::resolve(package, &repo)?
-            }
-        };
-
-        let shared_package = restorer.shared_package();
-
-        let file_repo = ctx.file_repository()?;
-        restorer.restore(ctx.agent(), ".", &mut repo, &file_repo, ctx.symlink())?;
-        shared_package.write(".")?;
-
-        println!(
-            "Restored {} with {} dependencies",
-            shared_package.config.id.dependency_id_color(),
-            restorer.resolved_deps().len()
-        );
+        let shared_package = restore_package(ctx, package, self.update)?;
 
         validate_ndk(&shared_package.config)?;
 
@@ -119,42 +58,129 @@ impl Command for RestoreCommand {
     }
 }
 
-fn is_modified(shared_package_opt: &Option<SharedPackageConfig>, package: &PackageConfig) -> bool {
-    let Some(shared_package) = shared_package_opt else {
+/// Reads qpm2.shared.json for a command that depends on it, first restoring if it's missing or
+/// out of date with qpm2.json (`package`).
+///
+/// The returned flag is true if a restore was needed. Unlike `qpm2 restore`, this doesn't
+/// validate the NDK, since not every command reading the lock file uses one.
+pub(crate) fn read_or_restore(
+    ctx: &QpmContext,
+    package: &PackageConfig,
+) -> Result<(SharedPackageConfig, bool)> {
+    if SharedPackageConfig::exists(".") {
+        let shared_package = SharedPackageConfig::read(".")?;
+        if !needs_restore(Some(&shared_package), package) {
+            return Ok((shared_package, false));
+        }
+    }
+
+    println!("{QPM_SHARED_JSON} is missing or out of date with {QPM_JSON}, restoring");
+    let shared_package = restore_package(ctx, package.clone(), false)
+        .with_context(|| format!("Unable to bring {QPM_SHARED_JSON} up to date"))?;
+    Ok((shared_package, true))
+}
+
+/// Restores `package` into the current directory and writes the lock file. Uses the locked
+/// versions if they are up to date, unless `update` is set.
+fn restore_package(
+    ctx: &QpmContext,
+    package: PackageConfig,
+    update: bool,
+) -> Result<SharedPackageConfig> {
+    // optionally does not exist
+    let mut shared_package_opt = SharedPackageConfig::exists(".")
+        .then(|| SharedPackageConfig::read("."))
+        .transpose()?;
+
+    let mut repo = ctx.repositories()?;
+
+    // only update if:
+    // manually
+    // no qpm2.shared.json
+    // dependencies have been updated
+    let unlocked = update || needs_restore(shared_package_opt.as_ref(), &package);
+
+    if !unlocked && is_ignored() {
+        eprintln!("It seems that the current repository has {QPM_SHARED_JSON} ignored. ");
+        eprintln!(
+            "Please commit it to avoid inconsistent dependency resolving. git add {QPM_SHARED_JSON} --force"
+        );
+    }
+
+    if unlocked && env::var("CI") == Ok("true".to_string()) {
+        eprintln!("Running in CI and using unlocked resolve, this seems like a bug!");
+        eprintln!(
+            "Make sure {QPM_SHARED_JSON} is not gitignore'd and is committed in the repository"
+        );
+    }
+
+    // TODO: sanity check. This used to also require the requested triplet to be
+    // present in shared_package.locked_triplet before taking the locked-resolve path;
+    // now that there's a single config, `!unlocked` (driven by needs_restore) is the only
+    // gate. Confirm this still behaves correctly for a shared package restored under
+    // the old multi-triplet format or otherwise missing restored_dependencies.
+    let restorer = match &mut shared_package_opt {
+        // locked resolve
+        // only if shared_package is Some() and locked
+        Some(shared_package) if !unlocked => {
+            // if the same, restore as usual
+            println!("Using lock file for restoring");
+
+            // update config
+            shared_package.config = package;
+
+            PackageRestorer::locked_resolve(shared_package, &repo)?
+        }
+        // Unlocked resolve
+        _ => {
+            println!("Resolving packages");
+
+            PackageRestorer::resolve(package, &repo)?
+        }
+    };
+
+    let shared_package = restorer.shared_package();
+
+    let file_repo = ctx.file_repository()?;
+    restorer.restore(ctx.agent(), ".", &mut repo, &file_repo, ctx.symlink())?;
+    shared_package.write(".")?;
+
+    println!(
+        "Restored {} with {} dependencies",
+        shared_package.config.id.dependency_id_color(),
+        restorer.resolved_deps().len()
+    );
+
+    Ok(shared_package.clone())
+}
+
+/// Whether the lock file can't be used as is for `package`
+fn needs_restore(shared_package: Option<&SharedPackageConfig>, package: &PackageConfig) -> bool {
+    let Some(shared_package) = shared_package else {
         return true;
     };
 
     // we just naively compare the package configs for now,
     // if they are different, we consider it modified.
-    // This means that any change to the package config will cause an unlocked restore, even if the triplet dependencies are not affected.
-    // We can optimize this later by only comparing the relevant parts of the package config (like dependencies and triplets).
     if shared_package.config != *package {
         return true;
     }
 
-    // // return true if the triplet is not locked
-    // let Some(locked_triplet) = shared_package.locked_triplet.get(triplet_id) else {
-    //     return true;
-    // };
-
-    // // if the number of dependencies is different, it is modified
-
-    // for (dep_id, dep) in triplet.dependencies.iter() {
-    //     // if the dependency is not in the locked triplet, it is modified
-    //     let Some(locked_dep) = locked_triplet.restored_dependencies.get(dep_id) else {
-    //         return true;
-    //     };
-    //     if let Some(dep_triplet) = &dep.triplet
-    //         && *dep_triplet != locked_dep.restored_triplet
-    //     {
-    //         return true;
-    //     }
-    //     if !dep.version_range.matches(&locked_dep.restored_version) {
-    //         return true;
-    //     }
-    // }
-
-    false
+    // The config is also copied into the lock file without resolving (e.g. `qpm2 package edit`),
+    // so matching configs don't prove that what was locked still fits.
+    if shared_package.env != package.workspace.env.clone().unwrap_or_default() {
+        return true;
+    }
+    package.get_dependencies_combined().any(|(id, dep)| {
+        // same range conversion as the resolver, so a fresh resolve always passes this
+        !shared_package
+            .restored_dependencies
+            .get(id)
+            .is_some_and(|locked| {
+                req_to_range(dep.version_range.clone())
+                    .contains(&locked.restored_version.clone().into())
+            })
+    })
 }
 
 pub fn validate_ndk(package: &PackageConfig) -> Result<()> {

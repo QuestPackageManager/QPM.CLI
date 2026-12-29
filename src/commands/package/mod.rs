@@ -1,5 +1,7 @@
 use crate::context::QpmContext;
+use crate::models::package::PackageConfigExtensions;
 use clap::{Args, Subcommand};
+use qpm_package::models::{package::PackageConfig, shared_package::SharedPackageConfig};
 
 use super::Command;
 
@@ -26,6 +28,21 @@ pub enum PackageOperation {
     EditExtra(edit_extra::EditExtraArgs),
     /// Re-serialize the qpm2.json file
     Format(format::FormatArgs),
+}
+
+/// Copies an edit that doesn't affect dependencies into qpm2.shared.json, so it doesn't cause a
+/// restore. A lock file that was already out of date with `previous` is left alone: updating its
+/// config would hide that it needs one.
+fn sync_lock_file(previous: &PackageConfig, edited: PackageConfig) -> color_eyre::Result<()> {
+    if !SharedPackageConfig::exists(".") {
+        return Ok(());
+    }
+    let mut shared_package = SharedPackageConfig::read(".")?;
+    if shared_package.config == *previous {
+        shared_package.config = edited;
+        shared_package.write(".")?;
+    }
+    Ok(())
 }
 
 impl Command for PackageCommand {

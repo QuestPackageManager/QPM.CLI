@@ -1,7 +1,7 @@
 //! Build command: Compiles a mod using the configured build script.
 //!
 //! Process:
-//! 1. Restore dependencies if qpm2.json differs from qpm2.shared.json
+//! 1. Restore dependencies if qpm2.shared.json is missing or out of date with qpm2.json
 //! 2. Resolve NDK if --ndk-resolve flag is set
 //! 3. Execute build script from workspace.scripts.build
 //! 4. Optionally create QMOD package if --qmod flag is set
@@ -12,19 +12,18 @@ use std::path::PathBuf;
 use clap::Args;
 use color_eyre::eyre::{Context, ContextCompat};
 use qpm_package::{
-    extensions::workspace::WorkspaceConfigExtensions,
-    models::{package::PackageConfig, shared_package::SharedPackageConfig},
+    extensions::workspace::WorkspaceConfigExtensions, models::package::PackageConfig,
 };
 
 use crate::{
     commands::{
         ndk::{Ndk, ResolveArgs},
         qmod::zip,
+        restore::read_or_restore,
         scripts,
     },
     models::package::PackageConfigExtensions,
     repository::file::FileRepository,
-    services::restore::PackageRestorer,
     terminal::colors::QPMColor,
 };
 
@@ -57,7 +56,6 @@ impl Command for BuildCommand {
     /// Executes the build workflow: restore -> resolve NDK -> build -> qmod (optional)
     fn execute(self, ctx: &QpmContext) -> color_eyre::Result<()> {
         let package = PackageConfig::read(".")?;
-        let mut shared_package = SharedPackageConfig::read(".")?;
 
         let out_dir = self
             .out_dir
@@ -72,21 +70,8 @@ impl Command for BuildCommand {
 
         let args = self.args.unwrap_or_default();
 
-        let mut repo = ctx.repositories()?;
-
-        // TODO: sanity check. This collapses the old "is this triplet already restored"
-        // gate (comparing shared_package.restored_triplet against the requested triplet)
-        // into a full config-drift comparison, matching restore.rs's is_modified. Confirm
-        // this is the desired trigger for re-resolving/restoring during build.
-        if shared_package.config != package {
-            println!("Restoring dependencies");
-
-            shared_package.config = package.clone();
-            let restorer = PackageRestorer::locked_resolve(&shared_package, &repo)?;
-            let file_repo = ctx.file_repository()?;
-            restorer.restore(ctx.agent(), ".", &mut repo, &file_repo, ctx.symlink())?;
-            shared_package.write(".")?;
-
+        let (_, restored) = read_or_restore(ctx, &package)?;
+        if restored {
             if self.ndk_resolve {
                 let ndk = Ndk {
                     op: crate::commands::ndk::NdkOperation::Resolve(ResolveArgs {

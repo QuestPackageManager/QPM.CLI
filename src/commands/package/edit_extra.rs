@@ -1,7 +1,8 @@
 use crate::context::QpmContext;
 use clap::Args;
-use qpm_package::models::{package::PackageConfig, shared_package::SharedPackageConfig};
+use qpm_package::models::package::PackageConfig;
 
+use super::sync_lock_file;
 use crate::{commands::Command, models::package::PackageConfigExtensions};
 
 #[derive(Args, Debug, Clone)]
@@ -19,6 +20,7 @@ pub struct EditExtraArgs {
 impl Command for EditExtraArgs {
     fn execute(self, _ctx: &QpmContext) -> color_eyre::Result<()> {
         let mut package = PackageConfig::read(".")?;
+        let previous = package.clone();
 
         let mut any_changed = false;
 
@@ -36,9 +38,7 @@ impl Command for EditExtraArgs {
 
         if any_changed {
             package.write(".")?;
-            let mut shared_package = SharedPackageConfig::read(".")?;
-            shared_package.config = package;
-            shared_package.write(".")?;
+            sync_lock_file(&previous, package)?;
         }
         Ok(())
     }

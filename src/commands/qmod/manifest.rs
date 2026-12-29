@@ -6,6 +6,7 @@ use qpm_package::models::shared_package::SharedPackageConfig;
 
 use qpm_qmod::models::mod_json::ModJson;
 
+use crate::commands::restore::read_or_restore;
 use crate::models::mod_json::{ModJsonExtensions, PreProcessingData};
 use crate::models::package::{PackageConfigExtensions, SharedPackageConfigExtensions};
 
@@ -37,7 +38,7 @@ pub(crate) fn execute_qmod_manifest_operation(
     build_parameters: ManifestQmodOperationArgs,
 ) -> Result<()> {
     let package = PackageConfig::read(".")?;
-    let shared_package = SharedPackageConfig::read(".")?;
+    let (shared_package, _) = read_or_restore(ctx, &package)?;
 
     let new_json = generate_qmod_manifest(ctx, &package, shared_package, build_parameters)?;
     // Write mod.json
