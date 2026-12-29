@@ -32,10 +32,17 @@ jobs:
   release:
     runs-on: ubuntu-latest
     needs: build
+    # Publish the platforms that were built even if others failed, e.g. when GitHub has no macOS
+    # runner available. Re-running the failed jobs uploads the missing ones.
+    if: ${{ !cancelled() }}
     permissions:
       contents: write
 
     steps:
+      - name: Warn about missing platforms
+        if: needs.build.result != 'success'
+        run: echo "::warning::Some platforms failed to build and are missing from this release. Re-run the failed jobs to add them."
+
       - name: Download Artifacts
         uses: actions/download-artifact@v4
         with:
@@ -43,6 +50,11 @@ jobs:
 
       - name: Zip each artifact directory
         run: |
+          if [ -z "$(ls -A artifacts 2>/dev/null)" ]; then
+            echo "::error::No platform was built, nothing to release"
+            exit 1
+          fi
+
           for dir in artifacts/*/; do
             base=$(basename "$dir")
             (cd "$dir" && zip -r "../${base}.zip" .)
@@ -59,6 +71,8 @@ jobs:
   winget:
     runs-on: ubuntu-latest
     needs: release
+    # Without this, a failed platform skips this job even though the release was published
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
 
     steps:
       - name: Check if WINGET_TOKEN is present

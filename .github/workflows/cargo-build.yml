@@ -62,6 +62,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     needs: [version]
     strategy:
+      # Let the other platforms finish, a release publishes whichever ones were built
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
