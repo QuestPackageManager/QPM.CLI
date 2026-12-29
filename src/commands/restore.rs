@@ -58,7 +58,7 @@ impl Command for RestoreCommand {
 
         // only update if:
         // manually
-        // no shared.qpm.json
+        // no qpm2.shared.json
         // dependencies have been updated
         let unlocked = self.update || is_modified(&shared_package_opt, &package);
 

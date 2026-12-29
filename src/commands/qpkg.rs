@@ -8,7 +8,7 @@
 //!    - Manifest (qpm2.qpkg.json) with package metadata
 //! 3. Output as {package-id}.qpkg ready for distribution
 //!
-//! The QPKG is used by other projects as a dependency via `qpm restore`.
+//! The QPKG is used by other projects as a dependency via `qpm2 restore`.
 
 use crate::context::QpmContext;
 use std::fs;

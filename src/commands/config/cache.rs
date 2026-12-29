@@ -44,7 +44,7 @@ impl CacheCommand {
                         // if we can not create the folder, that is bad, do not accept!
                         if let Err(err) = fs::create_dir_all(&path) {
                             println!(
-                                "Creating dir {} failed! does qpm have permission to create that directory?",
+                                "Creating dir {} failed! does qpm2 have permission to create that directory?",
                                 path.display().file_path_color()
                             );
                             println!("Not setting cache path due to: {}", err.error_color());

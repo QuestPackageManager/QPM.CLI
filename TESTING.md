@@ -19,9 +19,9 @@ For example, the dependency add test has:
 ```
 test_cmd/
   ├── dep_add.in/     # Input files for dependency add
-  │     └── qpm.json
+  │     └── qpm2.json
   └── dep_add.out/    # Expected output after adding dependency
-        └── qpm.json
+        └── qpm2.json
 ```
 
 These are proper Cargo integration tests, living in `tests/` at the crate root (not `src/`), so they only exercise the public `qpm_cli` API and the compiled `qpm2` binary - never internal/private items.

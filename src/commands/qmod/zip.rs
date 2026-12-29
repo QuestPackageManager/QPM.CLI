@@ -38,7 +38,7 @@ pub struct ZipQmodOperationArgs {
     pub include_libs: Option<Vec<String>>,
 
     ///
-    /// Adds directories for qpm to look for files. Not recursive
+    /// Adds directories for qpm2 to look for files. Not recursive
     ///
     ///
     #[clap(short = 'i', long = "include_dirs")]

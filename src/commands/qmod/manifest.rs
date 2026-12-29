@@ -64,7 +64,7 @@ pub(crate) fn generate_qmod_manifest(
     );
 
     println!(
-        "Generating mod.json file from template {} using qpm.shared.json...",
+        "Generating mod.json file from template {} using qpm2.shared.json...",
         mod_template.display()
     );
 

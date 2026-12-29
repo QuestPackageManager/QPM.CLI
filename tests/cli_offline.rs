@@ -89,3 +89,31 @@ fn scripts_substitute_supplied_arguments() {
     assert!(dir.join("first.txt").exists());
     assert!(dir.join("second.txt").exists());
 }
+
+/// Regression: `package format` looked for v1's qpm.shared.json, so the lock file was skipped
+#[test]
+fn package_format_reformats_the_lock_file() {
+    let root = tempdir().unwrap();
+    let cache = tempdir().unwrap();
+    let user = user_config(cache.path());
+    let dir = workspace(
+        root.path(),
+        &package("formatted", Version::new(1, 0, 0), None),
+    );
+    run_qpm(&user, &dir, &["restore", "--offline"]).unwrap();
+
+    let lock_file = dir.join("qpm2.shared.json");
+    let formatted = fs::read_to_string(&lock_file).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&formatted).unwrap();
+    fs::write(&lock_file, value.to_string()).unwrap();
+
+    run_qpm(&user, &dir, &["package", "format"]).unwrap();
+    assert_eq!(fs::read_to_string(&lock_file).unwrap(), formatted);
+}
+
+/// The command and its shell completions are named after the installed binary
+#[test]
+fn command_is_named_qpm2() {
+    use clap::CommandFactory;
+    assert_eq!(qpm_cli::commands::Opt::command().get_name(), "qpm2");
+}

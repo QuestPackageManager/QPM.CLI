@@ -28,9 +28,9 @@ fn suggest_completion_location(shell: Shell) {
     // powershell is unique so
     // we make it its own suggestion
     if shell == Shell::PowerShell {
-        eprintln!("\tqpm --generate {shell} | Set-Content \"$HOME\\qpm_autocomplete.ps1\"");
+        eprintln!("\tqpm2 --generate {shell} | Set-Content \"$HOME\\qpm2_autocomplete.ps1\"");
         eprintln!(
-            "\t'if (Test-Path \"$HOME\\qpm_autocomplete.ps1\") {{ . \"$HOME\\qpm_autocomplete.ps1\" }}' | Add-Content -Path $PROFILE"
+            "\t'if (Test-Path \"$HOME\\qpm2_autocomplete.ps1\") {{ . \"$HOME\\qpm2_autocomplete.ps1\" }}' | Add-Content -Path $PROFILE"
         );
     } else {
         let loc = match shell {
@@ -41,7 +41,7 @@ fn suggest_completion_location(shell: Shell) {
             _ => todo!(),
         };
 
-        eprintln!("\tqpm --generate {shell} > {loc}")
+        eprintln!("\tqpm2 --generate {shell} > {loc}")
     }
 }
 

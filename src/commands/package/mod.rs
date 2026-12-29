@@ -24,7 +24,7 @@ pub enum PackageOperation {
     Edit(edit::EditArgs),
     /// Edit extra supported properties of the package
     EditExtra(edit_extra::EditExtraArgs),
-    /// Re-serialize the qpm.json file
+    /// Re-serialize the qpm2.json file
     Format(format::FormatArgs),
 }
 

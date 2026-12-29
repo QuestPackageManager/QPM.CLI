@@ -138,7 +138,7 @@ fn put_dependency(
     let existing_dep = package.dependencies.get(id);
 
     if existing_dep.is_some() {
-        println!("Dependency already in qpm.json, updating!");
+        println!("Dependency already in qpm2.json, updating!");
     }
 
     let dep = PackageDependency {

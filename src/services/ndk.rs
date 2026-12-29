@@ -150,7 +150,7 @@ pub fn resolve_ndk_for_package(
         .and_then(|manifest| range_match_ndk(manifest, &ndk_requirement).ok());
 
     if let Some((suggested_version, _)) = &suggested_version {
-        report = report.suggestion(format!("qpm ndk download {suggested_version}"));
+        report = report.suggestion(format!("qpm2 ndk download {suggested_version}"));
     }
 
     Err(report)

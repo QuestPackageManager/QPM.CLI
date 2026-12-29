@@ -37,7 +37,7 @@ impl Command for TokenCommand {
                 } else {
                     return Err(color_eyre::eyre::eyre!("Keyring unavailable"));
                 }
-                println!("Configured a github token! This will now be used in qpm restore");
+                println!("Configured a github token! This will now be used in qpm2 restore");
             }
             None => {
                 // read token, possibly unused so prepend with _ to prevent warnings

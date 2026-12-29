@@ -33,7 +33,7 @@ pub trait Command {
 }
 
 #[derive(Parser)]
-#[command(name = "qpm", bin_name = "qpm", version, about, long_about)]
+#[command(name = "qpm2", bin_name = "qpm2", version, about, long_about)]
 #[command(arg_required_else_help = true)]
 pub struct Opt {
     // If provided, outputs the completion file for given shell
@@ -81,7 +81,7 @@ pub enum MainCommand {
     #[cfg(feature = "migrate")]
     Migrate(migrate::MigrateCommand),
 
-    #[command(about = "Shorthand for qpm dependency add")]
+    #[command(about = "Shorthand for qpm2 dependency add")]
     Add(dependency::DependencyOperationAddArgs),
 
     #[command(alias = "s")]

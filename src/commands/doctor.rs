@@ -1,12 +1,15 @@
 use crate::context::QpmContext;
 use std::{env, fs::File};
 
+use crate::models::package::PackageConfigExtensions;
 use crate::terminal::colors::QPMColor;
 use clap::Args;
 use color_eyre::{
     Help, Result,
     eyre::{anyhow, bail},
 };
+
+use qpm_package::models::package::PackageConfig;
 
 use super::Command;
 
@@ -77,7 +80,7 @@ impl Command for DoctorCommand {
             println!("ADB found!");
         }
 
-        if File::open("./qpm.json").is_ok() {
+        if PackageConfig::exists(".") {
             let ndk_path = env::var("ANDROID_NDK_HOME");
 
             match ndk_path {

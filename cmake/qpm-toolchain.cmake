@@ -38,7 +38,7 @@ function(qpm_apply_toolchain target)
         set(_toolchain_file "${CMAKE_SOURCE_DIR}/toolchain.json")
     endif()
     if(NOT EXISTS "${_toolchain_file}")
-        message(FATAL_ERROR "QPM toolchain file not found: ${_toolchain_file}; run 'qpm restore' first")
+        message(FATAL_ERROR "QPM toolchain file not found: ${_toolchain_file}; run 'qpm2 restore' first")
     endif()
 
     file(READ "${_toolchain_file}" QPM_TOOLCHAIN_JSON)

@@ -1,5 +1,4 @@
 use crate::context::QpmContext;
-use std::fs;
 
 use clap::Args;
 use color_eyre::Result;
@@ -28,8 +27,8 @@ pub fn reserialize_package(sort: bool) -> Result<()> {
     // Write the package back to the file
     package.write(".")?;
 
-    // Check if the qpm.shared.json file exists
-    if fs::exists("qpm.shared.json").unwrap_or(false) {
+    // Check if the qpm2.shared.json file exists
+    if SharedPackageConfig::exists(".") {
         // Read the shared package
         let shared_package = SharedPackageConfig::read(".")?;
 

@@ -55,7 +55,7 @@ impl Command for VersionCommand {
                 }
 
                 println!(
-                    "Current QPM-RS build is behind {} commits",
+                    "Current qpm2 build is behind {} commits",
                     result.behind_by.version_id_color()
                 );
                 println!("Changelog:");

@@ -20,7 +20,7 @@ pub struct QmodCommand {
 #[derive(Subcommand, Debug, Clone)]
 #[allow(clippy::large_enum_variant)]
 pub enum QmodOperation {
-    /// Create a "mod.template.json" that you can pre-fill with certain values that will be used to then generate your final mod.json when you run 'qpm qmod build'
+    /// Create a "mod.template.json" that you can pre-fill with certain values that will be used to then generate your final mod.json when you run 'qpm2 qmod manifest'
     ///
     /// Some properties are not settable through the qmod create command, these properties are either editable through the package, or not at all
     Create(create::CreateQmodJsonOperationArgs),

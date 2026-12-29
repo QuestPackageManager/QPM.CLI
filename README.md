@@ -9,12 +9,12 @@ QPM is a package manager designed specifically for Quest/Beat Saber mods develop
 - **Build Integration**: Seamlessly integrate with build systems
 - **NDK Management**: Download and configure Android NDK for Quest development
 
-- `qpm version update` Updates qpm to a newer version
-- `qpm s/scripts build` Script system similar to NPM for configuring workspaces
-- `qpm ndk download/list/available` NDK management tooling
-- `qpm download cmake/ninja` Simplified build tool setup
-- `qpm doctor` Configuration diagnostics
-- `qpm templatr` Built-in templating
+- `qpm2 version update` Updates qpm2 to a newer version
+- `qpm2 s/scripts build` Script system similar to NPM for configuring workspaces
+- `qpm2 ndk download/list/available` NDK management tooling
+- `qpm2 download cmake/ninja` Simplified build tool setup
+- `qpm2 doctor` Configuration diagnostics
+- `qpm2 templatr` Built-in templating
 
 ## Debug
 QPM includes `quest_emu` functionality, including debugging utilities. [See here for more info.](https://github.com/QuestPackageManager/quest_emu_setup#example-debugging-a-qpm-mod)
@@ -30,7 +30,7 @@ deno run --allow-read --allow-write migrate.ts
 ```
 
 This reads `./qpm.json` and writes `./qpm2.json` alongside it - it doesn't touch or delete the
-original files. Review the generated `qpm2.json`, then run `qpm restore` to produce a fresh
+original files. Review the generated `qpm2.json`, then run `qpm2 restore` to produce a fresh
 `qpm2.shared.json` and remove the old `qpm.json`/`qpm.shared.json` once you're happy with it.
 
 The script carries over package identity/metadata, dependencies (including which are dev-only),
@@ -47,10 +47,10 @@ The typical order for taking a mod from a fresh checkout to a published dependen
 ```bash
 # 1. Resolve and pull in dependencies (headers to extern/includes, binaries to extern/libs)
 #    Also writes qpm2.shared.json (the dependency lock file) and, if configured, toolchain.json
-qpm restore
+qpm2 restore
 
 # 2. Build the mod's binary using your configured build script (e.g. CMake/ninja)
-qpm build
+qpm2 build
 ```
 
 At this point you have a compiled binary. What you do with it depends on whether you're shipping
@@ -60,7 +60,7 @@ a Quest mod for end users, making the package available as a dependency for othe
 
 ```bash
 # Zip the generated manifest + binaries + any include dirs/files into a sideloadable .qmod
-qpm qmod zip
+qpm2 qmod zip
 ```
 
 ### Publishing a `.qpkg` (for other mods to depend on)
@@ -72,31 +72,31 @@ asset), then tell the qpackages.dev registry where to find it:
 ```bash
 # Builds by default, then zips headers + binaries + qpm2.qpkg.json into {id}.qpkg
 # Pass --no-build to skip the build step and package already-built binaries
-qpm qpkg
+qpm2 qpkg
 
 # Upload/host the resulting .qpkg somewhere publicly accessible, then register it:
-qpm publish <url-to-the-hosted-.qpkg> --token <publish-token>
+qpm2 publish <url-to-the-hosted-.qpkg> --token <publish-token>
 ```
 
-`qpm publish` re-downloads the `.qpkg` from the URL you give it to validate its contents match
+`qpm2 publish` re-downloads the `.qpkg` from the URL you give it to validate its contents match
 your local `qpm2.json` before registering it, so the URL must already be live when you run it.
 
 ### Installing a `.qpkg` locally (testing before publishing)
 
 Before publishing, you can install the `.qpkg` you just built straight into your local package
-cache, so another project's `qpm dependency add`/`qpm restore` will pick it up without needing
+cache, so another project's `qpm2 dependency add`/`qpm2 restore` will pick it up without needing
 anything registered on qpackages.dev:
 
 ```bash
 # Install a .qpkg file from disk into the local cache
-qpm install --path ./{id}.qpkg
+qpm2 install --path ./{id}.qpkg
 
 # Or install one already hosted somewhere, without registering it on qpackages.dev
-qpm install --url <url-to-a-.qpkg>
+qpm2 install --url <url-to-a-.qpkg>
 ```
 
-This is the same install step a consumer's `qpm restore` runs automatically for registry
-dependencies - `qpm install` just lets you (or someone you hand a `.qpkg` to directly) do it
+This is the same install step a consumer's `qpm2 restore` runs automatically for registry
+dependencies - `qpm2 install` just lets you (or someone you hand a `.qpkg` to directly) do it
 manually for a package that isn't published, or before you're ready to publish it.
 
 ## Configuration & Setup
@@ -105,10 +105,10 @@ manually for a package that isn't published, or before you're ready to publish i
 
 ```bash
 # Change QPM cache location (useful for dev drives)
-qpm config cache path
+qpm2 config cache path
 
 # Set up NDK
-qpm ndk resolve -d  # Auto-downloads and configures NDK
+qpm2 ndk resolve -d  # Auto-downloads and configures NDK
 ```
 
 ## Build & QPKG System
@@ -148,7 +148,7 @@ my-mod.qpkg
 └── qpm2.qpkg.json       # Manifest
 ```
 
-**During Installation (`qpm restore`):**
+**During Installation (`qpm2 restore`):**
 1. Extracts to cache: `~/.qpm-cache/{id}/{version}/src/` (headers) and `lib/` (binaries)
 2. Symlinks/copies into project: `extern/includes/{id}/` and `extern/libs/`
 3. Dependent project compiles with headers, links with binaries
@@ -156,7 +156,7 @@ my-mod.qpkg
 ### Build Integration: `qpm2 build`
 
 The `qpm2 build` command:
-1. **Resolves dependencies** - Runs `qpm restore` if needed
+1. **Resolves dependencies** - Runs `qpm2 restore` if needed
 2. **Configures toolchain** - Generates CMake integration files
 3. **Executes your build script** - Runs the configured build command
 
@@ -225,10 +225,10 @@ Or add scripts via CLI:
 
 ```bash
 # Add a build script
-qpm scripts build -- cmake --build build --config Release
+qpm2 scripts build -- cmake --build build --config Release
 
 # Run the build
-qpm build
+qpm2 build
 ```
 
 ### Required Fields for Publishing QPKG
@@ -277,13 +277,13 @@ The Android NDK (Native Development Kit) is required for building native C++ cod
 
 ```bash
 # Auto-detect and download NDK matching project requirements
-qpm ndk resolve -d
+qpm2 ndk resolve -d
 
 # Or manually download a specific version
-qpm ndk download 26
+qpm2 ndk download 26
 
 # Verify NDK is configured correctly
-qpm doctor
+qpm2 doctor
 ```
 
 ### Specifying NDK Requirements
@@ -308,16 +308,16 @@ Define the NDK version your project needs in `qpm2.json`:
 
 ```bash
 # List available versions on Google's servers
-qpm ndk available
+qpm2 ndk available
 
 # List locally installed NDKs
-qpm ndk list
+qpm2 ndk list
 
 # Download a specific NDK version
-qpm ndk download 26
+qpm2 ndk download 26
 
 # Pin project to current installed NDK
-qpm ndk pin 26 --online
+qpm2 ndk pin 26 --online
 ```
 
 ### NDK Path Configuration
@@ -326,16 +326,16 @@ QPM locates the NDK using this priority order:
 
 1. **Project-specific path** - `ndkpath.txt` file in project root
 2. **Environment variables** - `ANDROID_NDK_HOME` or `ANDROID_NDK_LATEST_HOME`
-3. **QPM managed path** - Automatically downloaded by `qpm ndk download`
+3. **QPM managed path** - Automatically downloaded by `qpm2 ndk download`
 
 Configure a custom NDK path:
 
 ```bash
 # Set global NDK path
-qpm config ndk-path <your-ndk-path>
+qpm2 config ndk-path <your-ndk-path>
 
 # Use existing NDK (e.g., from Android Studio)
-qpm config ndk-path ~/Android/sdk/ndk/26.2.0
+qpm2 config ndk-path ~/Android/sdk/ndk/26.2.0
 ```
 
 ## Toolchain Generation
@@ -356,7 +356,7 @@ QPM can generate a toolchain configuration file with all NDK and build settings.
 }
 ```
 
-The toolchain file is automatically generated during `qpm restore` and contains:
+The toolchain file is automatically generated during `qpm2 restore` and contains:
 - NDK paths and compiler settings
 - Architecture and API level configuration
 - Dependency paths and link flags
@@ -378,19 +378,19 @@ env:
 
 # Option 2: Automate setup in workflow
 - name: Setup NDK
-  run: qpm ndk resolve -d
+  run: qpm2 ndk resolve -d
 ```
 
 ## Improvements over [Qpm v1](https://github.com/RedBrumbler/QuestPackageManager-Rust)
 
 - **Enhanced Dependency Resolution** - Pubgrub-based solver with proper conflict detection
 - **Modern Config Structure** - Organized workspace and qmod configurations
-- **Version Management** - `qpm version update` for automatic QPM updates
+- **Version Management** - `qpm2 version update` for automatic QPM updates
 - **Script System** - NPM-style scripts for custom build workflows
 - **Advanced NDK Tools** - Download, list, and auto-resolve NDK versions
-- **Build Tool Setup** - `qpm download cmake/ninja` for simplified setup
-- **Diagnostics** - `qpm doctor` for configuration validation
-- **Templating** - Built-in `qpm templatr` for project scaffolding
+- **Build Tool Setup** - `qpm2 download cmake/ninja` for simplified setup
+- **Diagnostics** - `qpm2 doctor` for configuration validation
+- **Templating** - Built-in `qpm2 templatr` for project scaffolding
 
 
 

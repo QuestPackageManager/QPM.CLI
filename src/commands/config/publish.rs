@@ -41,7 +41,7 @@ impl Command for KeyCommand {
                 return Err(color_eyre::eyre::eyre!("Keyring unavailable"));
             }
             println!(
-                "Configured a publish key! This will now be used for future qpm publish calls"
+                "Configured a publish key! This will now be used for future qpm2 publish calls"
             );
         } else {
             // read token, possibly unused so prepend with _ to prevent warnings
