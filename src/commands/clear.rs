@@ -3,7 +3,10 @@ use std::{fs, path::Path};
 
 use crate::terminal::colors::QPMColor;
 use clap::Args;
-use color_eyre::Result;
+use color_eyre::{
+    Result,
+    eyre::{Context, bail},
+};
 use qpm_package::models::{package::PackageConfig, shared_package::QPM_SHARED_JSON};
 use walkdir::WalkDir;
 
@@ -27,7 +30,7 @@ fn remove(p: &str) -> Result<()> {
         return Ok(());
     }
 
-    fs::remove_file(p)?;
+    fs::remove_file(p).with_context(|| format!("Unable to delete {p}"))?;
     Ok(())
 }
 
@@ -46,12 +49,15 @@ fn remove_dependencies_dir() -> Result<()> {
     // If extern is "" or ".." etc. or is a path that is an
     // ancestor of the current directory, fail fast
     if current_path.canonicalize()? == extern_path_canonical
-        || current_path
-            .ancestors()
-            .any(|path| path.exists() && path.canonicalize().unwrap() == extern_path_canonical)
+        || current_path.ancestors().any(|path| {
+            path.exists()
+                && path
+                    .canonicalize()
+                    .is_ok_and(|p| p == extern_path_canonical)
+        })
     {
-        panic!(
-            "Current path {} would be deleted since extern path {} is an ancestor or empty",
+        bail!(
+            "Refusing to clear: current path {} would be deleted since the dependencies directory {} is empty, the current directory or one of its ancestors",
             current_path.display().file_path_color(),
             extern_path.display().file_path_color()
         );
@@ -99,6 +105,6 @@ fn remove_dependencies_dir() -> Result<()> {
         }
     }
 
-    fs::remove_dir_all(&package.dependencies_directory)?;
+    fs::remove_dir_all(extern_path).with_context(|| format!("Unable to delete {extern_path:?}"))?;
     Ok(())
 }

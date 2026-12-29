@@ -2,8 +2,8 @@ use super::package::format::reserialize_package;
 use crate::context::QpmContext;
 use clap::{Args, Subcommand};
 use color_eyre::{
-    Result,
-    eyre::{Context, ContextCompat, bail},
+    Result, Section,
+    eyre::{Context, ContextCompat, Report, eyre},
 };
 use qpm_package::models::package::{DependencyId, PackageConfig, PackageDependency};
 use semver::{Version, VersionReq};
@@ -92,32 +92,51 @@ impl Command for DependencyOperationAddArgs {
 
         let repo = ctx.repositories()?;
 
-        let versions = repo
-            .get_package_versions(&id)
-            .context("No version found for dependency")?;
-
-        if versions.is_none() || versions.as_ref().unwrap().is_empty() {
-            bail!(
-                "Package {} does not seem to exist qpackages, please make sure you spelled it right, and that it's an actual package!",
+        let versions = repo.get_package_versions(&id).with_context(|| {
+            format!(
+                "Failed to look up the versions of {}",
                 id.dependency_id_color()
-            );
-        }
+            )
+        })?;
+
+        let Some(latest) = versions.as_ref().and_then(|v| v.first()) else {
+            return Err(package_not_found(ctx, &id));
+        };
 
         let version = match self.version {
             Option::Some(v) => v,
             // if no version given, use ^latest instead, should've specified a version idiot
             Option::None => {
-                semver::VersionReq::parse(&format!("^{}", versions.unwrap().first().unwrap()))
-                    .unwrap()
+                let req = format!("^{latest}");
+                VersionReq::parse(&req)
+                    .with_context(|| format!("Invalid version requirement {req}"))?
             }
         };
 
         let additional_data = match &self.additional_data {
-            Option::Some(d) => Some(serde_json::from_str(d)?),
+            Option::Some(d) => Some(
+                serde_json::from_str(d).context("Additional data is not valid dependency JSON")?,
+            ),
             Option::None => None,
         };
 
         put_dependency(&id, version, additional_data, self.sort)
+    }
+}
+
+fn package_not_found(ctx: &QpmContext, id: &DependencyId) -> Report {
+    if ctx.is_offline() {
+        eyre!(
+            "Package {} is not in the local cache",
+            id.dependency_id_color()
+        )
+        .suggestion("Run again without --offline to look it up on qpackages")
+    } else {
+        eyre!(
+            "Package {} does not seem to exist on qpackages",
+            id.dependency_id_color()
+        )
+        .suggestion("Check the spelling, or run `qpm2 list packages` to see what is available")
     }
 }
 
@@ -180,21 +199,17 @@ fn download_dependency(
     let version = match dependency_args.version {
         Some(v) => v,
         _ => {
-            let versions = repository.get_package_versions(&id)?.with_context(|| {
-                format!(
-                    "Package {} does not seem to exist, please make sure you spelled it right.",
-                    id.dependency_id_color()
-                )
-            })?;
-
-            // return the latest version
-            versions.first().expect("No versions?").clone()
+            // use the latest version
+            repository
+                .get_package_versions(&id)?
+                .and_then(|versions| versions.first().cloned())
+                .ok_or_else(|| package_not_found(ctx, &id))?
         }
     };
 
     let artifact = repository.get_package(&id, &version)?.with_context(|| {
         format!(
-            "Failed to resolve package {}:{}",
+            "Version {1} of package {0} does not exist",
             id.dependency_id_color(),
             version.dependency_version_color()
         )
@@ -210,16 +225,16 @@ fn download_dependency(
         for dep in restorer.take_resolved_deps() {
             println!(
                 "Pulling {}:{}",
-                id.dependency_id_color(),
-                version.to_string().dependency_version_color()
+                dep.config.id.dependency_id_color(),
+                dep.config.version.to_string().dependency_version_color()
             );
             repository
                 .download_to_cache(ctx.online_agent()?, &dep)
                 .with_context(|| {
                     format!(
-                        "Requesting {}:{}",
-                        id.dependency_id_color(),
-                        version.version_id_color()
+                        "Failed to download {}:{}",
+                        dep.config.id.dependency_id_color(),
+                        dep.config.version.version_id_color()
                     )
                 })?;
             repository.add_to_db_cache(dep.config, dep.qpkg_checksum, true)?;
@@ -237,7 +252,7 @@ fn download_dependency(
         .download_to_cache(ctx.online_agent()?, &artifact)
         .with_context(|| {
             format!(
-                "Requesting {}:{}",
+                "Failed to download {}:{}",
                 id.dependency_id_color(),
                 version.version_id_color()
             )

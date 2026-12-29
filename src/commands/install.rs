@@ -48,7 +48,7 @@ impl InstallCommand {
             .version_override
             .map(|v| {
                 v.parse::<semver::Version>()
-                    .context("Failed to parse version override")
+                    .with_context(|| format!("Invalid --version {v:?}, expected e.g. 1.2.3"))
             })
             .transpose()?;
 
@@ -57,20 +57,23 @@ impl InstallCommand {
         let package = if let Some(qpkg_path) = &self.qpkg_path {
             println!("Installing qpkg from path: {}", qpkg_path.display());
 
-            let qpkg_file = File::open(qpkg_path).context("Failed to open qpkg file")?;
+            let qpkg_file = File::open(qpkg_path)
+                .with_context(|| format!("Failed to open qpkg file {qpkg_path:?}"))?;
             let qpkg_file = BufReader::new(qpkg_file);
 
             file_repo
                 .install_qpkg(qpkg_file, true, version)
-                .context("Installing qpkg zip failed")?
+                .with_context(|| format!("Installing qpkg {qpkg_path:?} failed"))?
         } else if let Some(qpkg_url) = &self.qpkg_url {
             println!("Installing qpkg from URL: {qpkg_url}");
 
             file_repo
                 .install_qpkg_from_url(ctx.online_agent()?, qpkg_url, None, true, version)
-                .context("Installing qpkg from URL failed")?
+                .with_context(|| format!("Installing qpkg from {qpkg_url} failed"))?
         } else {
-            bail!("Either --path or --url must be provided to install a qpkg");
+            bail!(
+                "Nothing to install, pass either --path <file> or --url <url>. To create a qpkg from this project, run `qpm2 qpkg`"
+            );
         };
 
         println!(
@@ -97,7 +100,10 @@ impl InstallCommand {
         } else {
             for binary in &binaries {
                 if !binary.exists() {
-                    bail!("Binary file {} does not exist", binary.display());
+                    bail!(
+                        "Binary file {} does not exist, build the project first",
+                        binary.display()
+                    );
                 }
             }
         }

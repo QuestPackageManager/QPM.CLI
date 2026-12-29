@@ -46,7 +46,7 @@ impl Command for CacheCommand {
     fn execute(self, ctx: &QpmContext) -> color_eyre::Result<()> {
         match self.op {
             CacheOperation::Clear(c) => clear(ctx, c)?,
-            CacheOperation::List => list(ctx.cache_root()?),
+            CacheOperation::List => list(ctx.cache_root()?)?,
             CacheOperation::Path => path(ctx.cache_root()?),
             CacheOperation::LegacyFix => legacy_fix(ctx.cache_root()?)?,
         };
@@ -69,7 +69,8 @@ fn clear(ctx: &QpmContext, clear_params: ClearCommand) -> Result<()> {
         }
         (Some(package), Some(version_str)) => {
             let mut file_repo = ctx.file_repository()?;
-            let version = Version::parse(&version_str).context("version parse")?;
+            let version = Version::parse(&version_str)
+                .with_context(|| format!("Invalid version {version_str:?}, expected e.g. 1.2.3"))?;
             file_repo.remove_package(&package, &version)?;
             println!(
                 "Sucessfully removed {}/{}",
@@ -96,9 +97,14 @@ fn path(path: &Path) {
     println!("Config path is: {}", path.display().file_path_color());
 }
 
-fn list(path: &Path) {
+fn list(path: &Path) -> Result<()> {
+    if !path.exists() {
+        println!("The cache is empty");
+        return Ok(());
+    }
+
     for dir in WalkDir::new(path).max_depth(2).min_depth(1) {
-        let unwrapped = dir.unwrap();
+        let unwrapped = dir.with_context(|| format!("Unable to list cache {path:?}"))?;
         if unwrapped.depth() == 1 {
             println!(
                 "package {}:",
@@ -114,11 +120,15 @@ fn list(path: &Path) {
             );
         }
     }
+    Ok(())
 }
 
 fn legacy_fix(cache_root: &Path) -> Result<()> {
     for entry in WalkDir::new(cache_root).min_depth(2).max_depth(2) {
-        let path = entry.unwrap().into_path().join("src");
+        let path = entry
+            .with_context(|| format!("Unable to list cache {cache_root:?}"))?
+            .into_path()
+            .join("src");
         println!("{}", path.display());
         let qpm_path = &path;
         if !qpm_path.exists() {

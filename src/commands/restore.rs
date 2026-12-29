@@ -5,7 +5,7 @@ use clap::Args;
 
 use color_eyre::{
     Section,
-    eyre::{Context, Result, bail, eyre},
+    eyre::{Context, Result, eyre},
 };
 use qpm_package::models::{
     package::PackageConfig,
@@ -48,7 +48,7 @@ pub(crate) fn is_ignored() -> bool {
 
 impl Command for RestoreCommand {
     fn execute(self, ctx: &QpmContext) -> color_eyre::Result<()> {
-        let package = PackageConfig::read(".").context("Reading package config for restoring")?;
+        let package = PackageConfig::read(".").context("Unable to restore dependencies")?;
         // optionally does not exist
         let mut shared_package_opt = SharedPackageConfig::exists(".")
             .then(|| SharedPackageConfig::read("."))
@@ -72,7 +72,7 @@ impl Command for RestoreCommand {
         if unlocked && env::var("CI") == Ok("true".to_string()) {
             eprintln!("Running in CI and using unlocked resolve, this seems like a bug!");
             eprintln!(
-                "Make sure {QPM_SHARED_JSON} is not gitignore'd and is comitted in the repository"
+                "Make sure {QPM_SHARED_JSON} is not gitignore'd and is committed in the repository"
             );
         }
 
@@ -174,7 +174,7 @@ pub fn validate_ndk(package: &PackageConfig) -> Result<()> {
     } else if let Some(ndk_path_env) =
         std::env::var_os("ANDROID_NDK_HOME").or_else(|| std::env::var_os("ANDROID_NDK_LATEST_HOME"))
     {
-        ndk_path_str = ndk_path_env.to_str().unwrap().to_string();
+        ndk_path_str = ndk_path_env.to_string_lossy().into_owned();
     }
 
     let ndk_path = Path::new(ndk_path_str.trim());
@@ -184,20 +184,24 @@ pub fn validate_ndk(package: &PackageConfig) -> Result<()> {
     }
 
     if !ndk_path.exists() {
-        bail!("NDK Path {} does not exist!", ndk_path.display());
+        return Err(eyre!(
+            "NDK path {} does not exist (set by ndkpath.txt or ANDROID_NDK_HOME)",
+            ndk_path.display()
+        )
+        .suggestion("Run `qpm2 ndk resolve -d` to download and configure a matching NDK"));
     }
 
-    let ndk_version_str = ndk_path.file_name().unwrap().to_str().unwrap();
-    let Ok(ndk_version) = Version::parse(ndk_version_str) else {
+    let ndk_version_str = ndk_path.file_name().unwrap_or_default().to_string_lossy();
+    let Ok(ndk_version) = Version::parse(&ndk_version_str) else {
         println!("Unable to validate {ndk_version_str} is a valid NDK version, skipping");
         return Ok(());
     };
 
     if !ndk_req.matches(&ndk_version) {
-        return Err(
-            eyre!("NDK Version {ndk_version} does not satisfy {ndk_req}")
-                .suggestion("qpm2 ndk resolve".to_string()),
-        );
+        return Err(eyre!(
+            "NDK version {ndk_version} does not satisfy {ndk_req} required by qpm2.json"
+        )
+        .suggestion("Run `qpm2 ndk resolve -d` to switch to a matching NDK"));
     }
 
     Ok(())

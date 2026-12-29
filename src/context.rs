@@ -61,17 +61,16 @@ impl QpmContext {
 
     /// Root directory packages are cached under. Also holds the file repository registry.
     pub fn cache_root(&self) -> Result<&Path> {
-        self.config
-            .cache
-            .as_deref()
-            .ok_or_eyre("No cache path set in qpm.settings.json")
+        self.config.cache.as_deref().ok_or_eyre(
+            "No cache path set in qpm.settings.json, set one with `qpm2 config cache path <path>`",
+        )
     }
 
     pub fn ndk_download_path(&self) -> Result<&Path> {
         self.config
             .ndk_download_path
             .as_deref()
-            .ok_or_eyre("No NDK download path set in qpm.settings.json")
+            .ok_or_eyre("No NDK download path set in qpm.settings.json, set one with `qpm2 config ndk-path <path>`")
     }
 
     /// Whether dependencies are symlinked into the workspace (true) or copied (false)

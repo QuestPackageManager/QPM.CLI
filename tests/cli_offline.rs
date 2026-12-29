@@ -111,6 +111,32 @@ fn package_format_reformats_the_lock_file() {
     assert_eq!(fs::read_to_string(&lock_file).unwrap(), formatted);
 }
 
+/// A file listed in the manifest but missing on disk is an error, not a panic
+#[test]
+fn qmod_zip_missing_file_errors() {
+    let root = tempdir().unwrap();
+    let cache = tempdir().unwrap();
+    let user = user_config(cache.path());
+    let config = package("zipped", Version::new(1, 0, 0), Some(&["libzipped.so"]));
+    let dir = workspace(root.path(), &config);
+    run_qpm(&user, &dir, &["restore", "--offline"]).unwrap();
+    fs::write(
+        dir.join("mod.json"),
+        r#"{"_QPVersion":"1.0.0","name":"zipped","id":"zipped","author":"a","version":"1.0.0",
+            "dependencies":[],"modFiles":["libzipped.so"],"lateModFiles":[],"libraryFiles":[],
+            "fileCopies":[],"copyExtensions":[]}"#,
+    )
+    .unwrap();
+
+    let err = run_qpm(
+        &user,
+        &dir,
+        &["qmod", "zip", "--offline", "--import", "mod.json"],
+    )
+    .expect_err("a missing mod file should fail");
+    assert!(format!("{err:?}").contains("libzipped.so"), "{err:?}");
+}
+
 /// The command and its shell completions are named after the installed binary
 #[test]
 fn command_is_named_qpm2() {

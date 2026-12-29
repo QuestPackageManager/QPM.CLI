@@ -18,7 +18,7 @@ impl Command for TokenCommand {
             if let Some(entry) = get_keyring() {
                 entry
                     .delete_credential()
-                    .context("Removing password failed")?;
+                    .context("Removing github token failed")?;
             }
             println!("Deleted github token from config, it will no longer be used");
             return Ok(());
@@ -33,9 +33,11 @@ impl Command for TokenCommand {
                 if let Some(entry) = get_keyring() {
                     entry
                         .set_password(&token)
-                        .context("Storing token failed!")?;
+                        .context("Storing github token failed")?;
                 } else {
-                    return Err(color_eyre::eyre::eyre!("Keyring unavailable"));
+                    return Err(color_eyre::eyre::eyre!(
+                        "System keyring unavailable, cannot store the github token"
+                    ));
                 }
                 println!("Configured a github token! This will now be used in qpm2 restore");
             }

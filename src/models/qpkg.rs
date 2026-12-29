@@ -25,9 +25,9 @@ impl QpkgManifestExtensions for QpkgManifest {
         Self: std::marker::Sized,
     {
         let path = dir.as_ref().join(QPKG_JSON);
-        let file = File::open(&path).with_context(|| format!("{path:?} does not exist"))?;
+        let file = File::open(&path).with_context(|| format!("Unable to open {path:?}"))?;
         let res = json::json_from_reader_fast::<_, Self>(BufReader::new(file))
-            .with_context(|| format!("Unable to read PackageConfig at {path:?}"))?;
+            .with_context(|| format!("Unable to parse QPKG manifest {path:?}"))?;
 
         Ok(res)
     }

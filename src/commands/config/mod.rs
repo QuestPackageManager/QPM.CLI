@@ -1,5 +1,6 @@
 use crate::context::QpmContext;
 use clap::{Args, Subcommand};
+use color_eyre::{Section, eyre::eyre};
 
 mod cache;
 mod ndkpath;
@@ -47,7 +48,11 @@ pub enum ConfigOperation {
 impl Command for ConfigCommand {
     fn execute(self, ctx: &QpmContext) -> color_eyre::Result<()> {
         let mut config = if self.local {
-            UserConfig::read_workspace()?.unwrap()
+            UserConfig::read_workspace()?.ok_or_else(|| {
+                eyre!("No qpm.settings.json found in the current directory").suggestion(
+                    "Create one containing {}, or leave out --local to change the global config",
+                )
+            })?
         } else {
             UserConfig::read_global()?
         };

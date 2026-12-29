@@ -57,7 +57,7 @@ impl PackagePublisher {
         let qpkg_file = QpkgFile::open(BufReader::new(file)).context("Failed to read QPKG")?;
         if qpkg_file.manifest().config != *package {
             bail!(
-                "QPKG config mismatch. Expected{:#?}\nGot {:#?}",
+                "The config inside the QPKG does not match the local qpm2.json. Rebuild it with `qpm2 qpkg` and upload it again.\nExpected {:#?}\nGot {:#?}",
                 package,
                 qpkg_file.manifest().config
             );
@@ -105,7 +105,7 @@ fn check_dependencies(
             .get(dep_id)
             .with_context(|| {
                 format!(
-                    "Dependency {} not found in restored dependencies",
+                    "Dependency {} not found in restored dependencies, run `qpm2 restore`",
                     dep_id.dependency_id_color()
                 )
             })?;
@@ -113,7 +113,7 @@ fn check_dependencies(
         // if version doesn't match range, panic
         if !dependency.version_range.matches(&el.restored_version) {
             bail!(
-                "Restored dependency {} version ({}) does not satisfy stated range ({})",
+                "Restored dependency {} version ({}) does not satisfy stated range ({}), run `qpm2 restore`",
                 dep_id.dependency_id_color(),
                 el.restored_version.version_id_color(),
                 dependency.version_range.dependency_version_color()

@@ -59,7 +59,7 @@ pub(crate) fn generate_qmod_manifest(
 
     ensure!(
         mod_template.exists(),
-        "QMod template file {} does not exist. Hint: use \"qmod create\"",
+        "QMod template file {} does not exist. Hint: create it with `qpm2 qmod create`",
         mod_template.display()
     );
 
@@ -190,10 +190,7 @@ mod tests {
                 QPM_ENV_GAME_ID.to_string(),
                 "com.beatgames.beatsaber".to_string(),
             ),
-            (
-                QPM_ENV_GAME_VERSION.to_string(),
-                "1.47.0_38915".to_string(),
-            ),
+            (QPM_ENV_GAME_VERSION.to_string(), "1.47.0_38915".to_string()),
             ("CUSTOM_VAR".to_string(), "from-dep".to_string()),
         ]);
 
@@ -224,7 +221,10 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(mod_json.package_id.as_deref(), Some("com.beatgames.beatsaber"));
+        assert_eq!(
+            mod_json.package_id.as_deref(),
+            Some("com.beatgames.beatsaber")
+        );
         assert_eq!(mod_json.package_version.as_deref(), Some("1.47.0_38915"));
         assert_eq!(mod_json.description.as_deref(), Some("Custom=from-dep"));
 

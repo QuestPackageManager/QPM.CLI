@@ -37,11 +37,9 @@ impl QPMRepository {
     {
         let url = format!("{API_URL}/{path}");
 
-        let response = self
-            .agent
-            .get(&url)
-            .call()
-            .with_context(|| format!("Unable to make request to {API_URL}: {url}"))?;
+        let response = self.agent.get(&url).call().with_context(|| {
+            format!("Unable to reach qpackages at {url}, check your internet connection")
+        })?;
 
         if response.status() == StatusCode::NOT_FOUND {
             return Ok(None);
@@ -55,7 +53,7 @@ impl QPMRepository {
         let result: T = response
             .into_body()
             .read_json()
-            .with_context(|| format!("Into json failed for http request for {url}"))?;
+            .with_context(|| format!("Unexpected response from {url}"))?;
 
         Ok(Some(result))
     }
@@ -84,7 +82,7 @@ impl QPMRepository {
         let vec = self
             .run_request("")
             .with_context(|| format!("{API_URL} packages list failed"))?
-            .ok_or_eyre("No packages found?")?;
+            .ok_or_eyre("{API_URL} returned no package list")?;
         Ok(vec)
     }
 
@@ -103,7 +101,7 @@ impl QPMRepository {
 
         if resp.status() == StatusCode::UNAUTHORIZED {
             bail!(
-                "Could not publish to {}: Unauthorized! Did you provide the correct key?",
+                "Could not publish to {}: Unauthorized! Check the key given with --token or stored with `qpm2 config publish`",
                 API_URL
             );
         }

@@ -1,9 +1,14 @@
 use crate::terminal::colors::QPMColor;
-use std::{collections::{BTreeMap, HashMap}, fs::File, io::BufReader, path::Path};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fs::File,
+    io::{BufReader, ErrorKind},
+    path::Path,
+};
 
 use color_eyre::{
     Result, Section,
-    eyre::{Context, ContextCompat},
+    eyre::{Context, ContextCompat, Report},
 };
 use qpm_package::models::{
     package::{DependencyId, PackageConfig, PackageDependency, QPM_JSON, QmodDependencyMode},
@@ -37,6 +42,9 @@ pub trait PackageConfigExtensions {
 
     fn validate(&self) -> color_eyre::Result<()>;
 }
+/// Package config of QPM v1, only read by `qpm2 migrate`
+const LEGACY_QPM_JSON: &str = "qpm.json";
+
 pub trait SharedPackageConfigExtensions: Sized {
     fn to_mod_json(self, repo: &impl Repository) -> Result<ModJson>;
 
@@ -49,9 +57,27 @@ pub trait SharedPackageConfigExtensions: Sized {
 impl PackageConfigExtensions for PackageConfig {
     fn read<P: AsRef<Path>>(dir: P) -> Result<Self> {
         let path = dir.as_ref().join(QPM_JSON);
-        let file = File::open(&path).with_context(|| format!("{path:?} does not exist"))?;
+        let file = File::open(&path).map_err(|err| {
+            let not_found = err.kind() == ErrorKind::NotFound;
+            let report = Report::new(err).wrap_err(format!("Unable to open {path:?}"));
+
+            // reads from the package cache use other directories, where this advice is no use
+            if !not_found || dir.as_ref() != Path::new(".") {
+                report
+            } else if Path::new(LEGACY_QPM_JSON).exists() {
+                report.suggestion(format!(
+                    "This looks like a QPM v1 project, convert it with {}",
+                    "qpm2 migrate".command_color()
+                ))
+            } else {
+                report.suggestion(format!(
+                    "Run this from your project's root, or create a package with {}",
+                    "qpm2 package create".command_color()
+                ))
+            }
+        })?;
         let res = json::json_from_reader_fast::<_, Self>(BufReader::new(file))
-            .with_context(|| format!("Unable to read PackageConfig at {path:?}"))?;
+            .with_context(|| format!("Unable to parse package config {path:?}"))?;
         res.validate()?;
 
         Ok(res)
@@ -59,7 +85,7 @@ impl PackageConfigExtensions for PackageConfig {
 
     fn write<P: AsRef<Path>>(&self, dir: P) -> Result<()> {
         let path = dir.as_ref().join(QPM_JSON);
-        let file = File::create(&path).with_context(|| format!("{path:?} cannot be written"))?;
+        let file = File::create(&path).with_context(|| format!("Unable to create {path:?}"))?;
 
         serde_json::to_writer_pretty(
             file,
@@ -68,7 +94,7 @@ impl PackageConfigExtensions for PackageConfig {
                 value: self,
             },
         )
-        .with_context(|| format!("Unable to write PackageConfig at {path:?}"))?;
+        .with_context(|| format!("Unable to write package config {path:?}"))?;
         Ok(())
     }
 
@@ -96,7 +122,7 @@ impl PackageConfigExtensions for PackageConfig {
 
         if self.config_version.major != default.config_version.major {
             eprintln!(
-                "Warning: using outdate qpm schema. Current {} Latest: {:?}",
+                "Warning: qpm2.json uses config version {}, but this qpm2 expects {}",
                 self.config_version, default.config_version
             );
         }
@@ -108,16 +134,16 @@ impl PackageConfigExtensions for SharedPackageConfig {
     fn read<P: AsRef<Path>>(dir: P) -> Result<Self> {
         let path = dir.as_ref().join(QPM_SHARED_JSON);
         let file = File::open(&path)
-            .with_context(|| format!("{path:?} not found"))
+            .with_context(|| format!("Unable to open {path:?}"))
             .suggestion(format!("Try running {}", "qpm2 restore".command_color()))?;
 
         json::json_from_reader_fast(BufReader::new(file))
-            .with_context(|| format!("Unable to read SharedPackageConfig at {path:?}"))
+            .with_context(|| format!("Unable to parse lock file {path:?}"))
     }
 
     fn write<P: AsRef<Path>>(&self, dir: P) -> Result<()> {
         let path = dir.as_ref().join(QPM_SHARED_JSON);
-        let file = File::create(&path).with_context(|| format!("{path:?} cannot be written"))?;
+        let file = File::create(&path).with_context(|| format!("Unable to create {path:?}"))?;
 
         serde_json::to_writer_pretty(
             file,
@@ -126,7 +152,7 @@ impl PackageConfigExtensions for SharedPackageConfig {
                 value: self,
             },
         )
-        .with_context(|| format!("Unable to write PackageConfig at {path:?}"))?;
+        .with_context(|| format!("Unable to write lock file {path:?}"))?;
         Ok(())
     }
     fn exists<P: AsRef<Path>>(dir: P) -> bool {
@@ -176,7 +202,9 @@ impl SharedPackageConfigExtensions for SharedPackageConfig {
                     // get the package config for the dependency
                     let dep_package = repo
                         .get_package(dep_id, &shared_dep.restored_version)?
-                        .with_context(|| format!("Package {dep_id} should exist in repository"))?;
+                        .with_context(|| { format!(
+                                "Package {dep_id}:{} from qpm2.shared.json was not found, run `qpm2 restore`",
+                                shared_dep.restored_version) })?;
 
                     let result = DependencyBundle {
                         dependency,

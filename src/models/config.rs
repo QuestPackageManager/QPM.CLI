@@ -97,7 +97,7 @@ impl UserConfig {
                 value: self,
             },
         )
-        .with_context(|| format!("Unable to serialize global config file at {path:?}"))?;
+        .with_context(|| format!("Unable to serialize config file at {path:?}"))?;
 
         Ok(())
     }

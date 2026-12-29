@@ -73,7 +73,9 @@ pub fn range_match_ndk<'a>(
             ndks.get(matching_version).unwrap(),
         )),
         None => {
-            bail!("Could not find any ndk version matching requirement {fuzzy_version_range}");
+            bail!(
+                "Could not find any NDK version matching {fuzzy_version_range}, see `qpm2 ndk available 0` for the newest versions"
+            );
         }
     }
 }
@@ -93,7 +95,8 @@ pub fn resolve_pin_version(
         return Ok(fuzzy_match_ndk(&manifest, version)?.0);
     }
 
-    let version_req = VersionReq::parse(version)?;
+    let version_req = VersionReq::parse(version)
+        .with_context(|| format!("Invalid NDK version requirement {version:?}"))?;
     let ndk_installed_path = installed_ndks
         .iter()
         .sorted_by(|a, b| a.file_name().cmp(&b.file_name()))
@@ -102,7 +105,10 @@ pub fn resolve_pin_version(
             Version::parse(n.file_name().unwrap().to_str().unwrap())
                 .is_ok_and(|v| version_req.matches(&v))
         })
-        .ok_or_else(|| eyre!("No NDK version installed that satisfies {version_req}"))?;
+        .ok_or_else(|| {
+            eyre!("No NDK version installed that satisfies {version_req}")
+                .suggestion("Pass --online to pin a version that isn't installed yet")
+        })?;
 
     Ok(ndk_installed_path
         .file_name()
@@ -122,11 +128,10 @@ pub fn resolve_ndk_for_package(
     quiet: bool,
     ndk_download_path: &Path,
 ) -> Result<PathBuf> {
-    let ndk_requirement = package
-        .workspace
-        .ndk
-        .clone()
-        .ok_or_else(|| eyre!("No NDK requirement set in project"))?;
+    let ndk_requirement = package.workspace.ndk.clone().ok_or_else(|| {
+        eyre!("No NDK requirement set in qpm2.json (workspace.ndk)")
+            .suggestion("Set one with `qpm2 ndk pin <version>`")
+    })?;
 
     if let Some(ndk_installed_path) = resolve_ndk_version(package, ndk_download_path) {
         return Ok(ndk_installed_path);
@@ -158,7 +163,7 @@ pub fn resolve_ndk_for_package(
 
 /// Writes the resolved NDK path to `ndkpath.txt` in the current directory
 pub fn apply_ndk(ndk_installed_path: &Path) -> Result<()> {
-    let mut ndk_file = File::create("./ndkpath.txt").context("Unable to open ndkpath.txt")?;
+    let mut ndk_file = File::create("./ndkpath.txt").context("Unable to create ndkpath.txt")?;
     write!(ndk_file, "{}", ndk_installed_path.to_str().unwrap())?;
     ndk_file.flush()?;
     Ok(())

@@ -1,5 +1,8 @@
 use std::{
-    collections::{BTreeMap, HashMap, HashSet}, fs::File, io::{BufReader, Read}, path::Path,
+    collections::{BTreeMap, HashMap, HashSet},
+    fs::File,
+    io::{BufReader, Read},
+    path::Path,
 };
 
 use color_eyre::{Result, eyre::Context};
@@ -69,17 +72,19 @@ impl ModJsonExtensions for ModJson {
     }
 
     fn read_and_preprocess(preprocess_data: PreProcessingData, path: &Path) -> Result<Self> {
-        let mut file = File::open(path).context("Opening mod.json failed")?;
+        let mut file =
+            File::open(path).with_context(|| format!("Unable to open qmod template {path:?}"))?;
 
         // Get data
         let mut json = String::with_capacity(file.metadata()?.len() as usize);
         file.read_to_string(&mut json)
-            .context("Reading data failed")?;
+            .with_context(|| format!("Unable to read qmod template {path:?}"))?;
 
         // Pre process
         let processsed = preprocess_data.preprocess(json);
 
-        serde_json::from_str(&processsed).context("Deserializing package failed")
+        serde_json::from_str(&processsed)
+            .with_context(|| format!("Unable to parse qmod template {path:?}"))
     }
 
     fn read(path: &Path) -> Result<ModJson> {
@@ -100,7 +105,7 @@ impl ModJsonExtensions for ModJson {
                 value: self,
             },
         )
-        .with_context(|| format!("Unable to deserialize ModJson file at {path:?}"))?;
+        .with_context(|| format!("Unable to write ModJson file at {path:?}"))?;
         Ok(())
     }
 

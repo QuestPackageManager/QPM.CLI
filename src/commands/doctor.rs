@@ -92,7 +92,8 @@ impl Command for DoctorCommand {
                         return Err(anyhow!(
                             "No ndkpath.txt or ANDROID_NDK_HOME environment variable found!"
                         )
-                        .error(err));
+                        .error(err)
+                        .suggestion("Run `qpm2 ndk resolve -d` to download and configure an NDK"));
                     }
                 }
             }
@@ -101,7 +102,17 @@ impl Command for DoctorCommand {
         if cmake && adb && qpm && ninja {
             println!("{}", "Everything looks good!".success_color());
         } else {
-            bail!("Some functionality is missing");
+            let missing = [
+                ("cmake", cmake),
+                ("ninja", ninja),
+                ("adb", adb),
+                ("qpm2", qpm),
+            ]
+            .into_iter()
+            .filter_map(|(name, found)| (!found).then_some(name))
+            .collect::<Vec<_>>()
+            .join(", ");
+            bail!("Some functionality is missing, not found in PATH: {missing}");
         }
         Ok(())
     }

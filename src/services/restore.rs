@@ -54,7 +54,7 @@ impl<'a> PackageRestorer<'a> {
                 bail!("failed to resolve dependencies: \n{}", report);
             }
             Err(err) => {
-                bail!("pubgrub: {err}\n{err:?}");
+                bail!("dependency resolution failed: {err}\n{err:?}");
             }
         };
 
@@ -131,7 +131,7 @@ impl<'a> PackageRestorer<'a> {
                     .get_package(dep_id, version)
                     .with_context(|| format!("Failed to get locked package {dep_id}:{version}"))?
                     .ok_or_else(|| {
-                        eyre!("No package found for locked dependency {dep_id}:{version}")
+                        eyre!("Locked dependency {dep_id}:{version} was not found. If it is no longer available, run `qpm2 restore --update` to resolve again")
                     })?;
 
                 // the lock file pins the exact archive; a different one under the same version
@@ -181,7 +181,7 @@ impl<'a> PackageRestorer<'a> {
             if let Some(agent) = agent {
                 repository.download_to_cache(agent, dep).with_context(|| {
                     format!(
-                        "Requesting {}:{}",
+                        "Failed to download {}:{}",
                         dep.config.id.0.dependency_id_color(),
                         dep.config.version.version_id_color()
                     )

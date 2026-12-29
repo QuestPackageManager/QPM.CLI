@@ -2,6 +2,7 @@ use std::{fs, path::PathBuf};
 
 use crate::terminal::colors::QPMColor;
 use clap::{Args, Subcommand};
+use color_eyre::eyre::Context;
 
 use crate::models::config::UserConfig;
 
@@ -56,17 +57,21 @@ impl CacheCommand {
 
                         // check if we have write access
                         if std::fs::File::create(&temp_path).is_ok() {
-                            std::fs::remove_file(&temp_path).expect("Couldn't remove created file");
+                            std::fs::remove_file(&temp_path).with_context(|| {
+                                format!("Couldn't remove temporary file {temp_path:?}")
+                            })?;
                             println!("Set cache path to {}", path.display().file_path_color());
-                            println!(
-                                "\nDon't forget to clean up your old cache location if needed: {}",
-                                config.cache.clone().unwrap().display().file_path_color()
-                            );
+                            if let Some(old_path) = &config.cache {
+                                println!(
+                                    "\nDon't forget to clean up your old cache location if needed: {}",
+                                    old_path.display().file_path_color()
+                                );
+                            }
                             config.cache = Some(path);
                             return Ok(());
                         } else {
                             println!(
-                                "Failed to set cache path to {}, since opening a test file there was not succesful",
+                                "Failed to set cache path to {}, since opening a test file there was not successful",
                                 path.display().file_path_color()
                             );
                         }

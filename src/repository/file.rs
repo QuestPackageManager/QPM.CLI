@@ -155,7 +155,8 @@ impl FileRepository {
                 .context("Failed to remove existing src folder")?;
         }
 
-        fs::create_dir_all(cache_path.src_path(cache_root)).context("Failed to create lib path")?;
+        fs::create_dir_all(cache_path.src_path(cache_root))
+            .context("Failed to create src folder")?;
 
         for binary_src in binaries {
             if !binary_src.exists() {
@@ -218,11 +219,12 @@ impl FileRepository {
     pub fn read(root: PathBuf) -> Result<Self> {
         let registry_path = root.join("qpm.repository.json");
         fs::create_dir_all(registry_path.parent().unwrap())
-            .context("Failed to make config folder")?;
+            .with_context(|| format!("Failed to create cache folder {root:?}"))?;
 
         let registry = if let Ok(file) = std::fs::File::open(&registry_path) {
-            json::json_from_reader_fast(BufReader::new(file))
-                .context("Unable to read local repository config")?
+            json::json_from_reader_fast(BufReader::new(file)).with_context(|| {
+                format!("Unable to parse the package cache index {registry_path:?}")
+            })?
         } else {
             // didn't exist
             FileRepositoryRegistry::default()
@@ -243,8 +245,13 @@ impl FileRepository {
         .expect("Serialization failed");
 
         std::fs::create_dir_all(self.registry_path.parent().unwrap())
-            .context("Failed to make config folder")?;
-        let mut file = std::fs::File::create(&self.registry_path)?;
+            .with_context(|| format!("Failed to create cache folder {:?}", self.root))?;
+        let mut file = std::fs::File::create(&self.registry_path).with_context(|| {
+            format!(
+                "Unable to write the package cache index {:?}",
+                self.registry_path
+            )
+        })?;
         file.write_all(config.as_bytes())?;
         println!("Saved local repository Config!");
         Ok(())
@@ -356,7 +363,7 @@ impl FileRepository {
             let binary_path = package_path.binary_path(cache_root, binary);
             if !binary_path.exists() {
                 bail!(
-                    "Binary {} not found at {}",
+                    "Binary {} is listed in the QPKG's outBinaries, but was not found at {}",
                     binary.display().file_path_color(),
                     binary_path.display().file_path_color()
                 );
@@ -446,7 +453,10 @@ impl FileRepository {
 
         let extern_dir = workspace_dir.join(&package.dependencies_directory);
 
-        ensure!(extern_dir != workspace_dir, "Extern dir is workspace dir!");
+        ensure!(
+            extern_dir != workspace_dir,
+            "The dependencies directory in qpm2.json is the project directory itself, set it to a subdirectory such as \"extern\""
+        );
 
         let extern_binaries = Self::libs_dir(&extern_dir);
         let extern_headers = Self::headers_path(&extern_dir);
@@ -472,9 +482,10 @@ impl FileRepository {
             let symlink_result = if symlink {
                 if !src.exists() {
                     bail!(
-                        "The file or folder\n\t'{}'\ndid not exist! what happened to the cache? you should probably run {} to make sure everything is in order...",
+                        "The file or folder\n\t'{}'\nis missing from the package cache. Run {} and then {} to download it again",
                         src.display().file_path_color(),
-                        "qpm2 cache clear".command_color()
+                        "qpm2 cache clear".command_color(),
+                        "qpm2 restore".command_color()
                     );
                 }
 
@@ -506,9 +517,10 @@ impl FileRepository {
                 // if dir, make sure it exists
                 if !src.exists() {
                     bail!(
-                        "The file or folder\n\t'{}'\ndid not exist! what happened to the cache? you should probably run {} to make sure everything is in order...",
+                        "The file or folder\n\t'{}'\nis missing from the package cache. Run {} and then {} to download it again",
                         src.display().file_path_color(),
-                        "qpm2 cache clear".command_color()
+                        "qpm2 cache clear".command_color(),
+                        "qpm2 restore".command_color()
                     );
                 } else if src.is_dir() {
                     std::fs::create_dir_all(&dest)
@@ -535,7 +547,7 @@ impl FileRepository {
 
         if !dep_cache_path.base_path(cache_root).exists() {
             bail!(
-                "Missing cache for dependency {}:{}",
+                "Dependency {}:{} is not in the package cache, run `qpm2 restore` to download it",
                 package.id.dependency_id_color(),
                 package.version.dependency_version_color()
             );
@@ -623,12 +635,18 @@ impl FileRepository {
             .collect();
 
         if !missing_dependencies.is_empty() {
-            bail!("Missing dependencies in cache: {:?}", missing_dependencies);
+            bail!(
+                "Dependencies missing from the package cache: {}. Run `qpm2 restore` without --offline to download them",
+                missing_dependencies.join(", ")
+            );
         }
 
         let extern_dir = workspace_dir.join(&package.dependencies_directory);
 
-        ensure!(extern_dir != workspace_dir, "Extern dir is workspace dir!");
+        ensure!(
+            extern_dir != workspace_dir,
+            "The dependencies directory in qpm2.json is the project directory itself, set it to a subdirectory such as \"extern\""
+        );
 
         let extern_binaries = Self::libs_dir(&extern_dir);
         let extern_headers = Self::headers_path(&extern_dir);

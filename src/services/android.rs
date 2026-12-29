@@ -1,6 +1,9 @@
 use std::{collections::HashMap, env, fs, io::BufReader, path::Path, path::PathBuf};
 
-use color_eyre::Result;
+use color_eyre::{
+    Result,
+    eyre::{Context, eyre},
+};
 use semver::{BuildMetadata, Prerelease, Version};
 
 use zip::ZipArchive;
@@ -105,7 +108,14 @@ pub fn download_ndk_version(
     show_progress: bool,
     ndk_download_path: &Path,
 ) -> Result<PathBuf> {
-    let archive = get_host_archive(ndk).expect("Could not find ndk for current os and arch");
+    let archive = get_host_archive(ndk).ok_or_else(|| {
+        eyre!(
+            "NDK {} has no download for {} {}",
+            get_ndk_version(ndk),
+            env::consts::OS,
+            env::consts::ARCH
+        )
+    })?;
 
     let archive_url = format!("{ANDROID_DL_URL}/{}", archive.complete.url);
 
@@ -126,18 +136,21 @@ pub fn download_ndk_version(
     let mut archive = ZipArchive::new(buffer)?;
     let extract_path = ndk_download_path.join(archive.by_index(0)?.name()?.as_ref());
 
-    archive.extract(ndk_download_path)?;
+    archive
+        .extract(ndk_download_path)
+        .with_context(|| format!("Failed to extract the NDK into {ndk_download_path:?}"))?;
 
     println!(
         "Downloaded {} to {}",
         get_ndk_version(ndk).version_id_color(),
-        extract_path.to_str().unwrap().file_path_color()
+        extract_path.display().file_path_color()
     );
 
     // Rename to use friendly NDK version name
     let final_path = ndk_download_path.join(get_ndk_version(ndk).to_string());
 
-    fs::rename(&extract_path, &final_path)?;
+    fs::rename(&extract_path, &final_path)
+        .with_context(|| format!("Failed to move {extract_path:?} to {final_path:?}"))?;
 
     Ok(final_path)
 }

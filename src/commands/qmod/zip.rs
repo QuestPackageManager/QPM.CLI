@@ -20,7 +20,10 @@ use crate::terminal::colors::QPMColor;
 
 use qpm_package::models::package::PackageConfig;
 
-use color_eyre::Result;
+use color_eyre::{
+    Result,
+    eyre::{Context, eyre},
+};
 
 #[derive(Args, Debug, Clone, Default)]
 pub struct ZipQmodOperationArgs {
@@ -93,8 +96,10 @@ pub(crate) fn execute_qmod_zip_operation(
 
     let new_manifest = match build_parameters.import {
         Some(import_path) => {
-            let manifest_file = File::open(&import_path)?;
-            serde_json::from_reader(manifest_file)?
+            let manifest_file = File::open(&import_path)
+                .with_context(|| format!("Unable to open qmod manifest {import_path:?}"))?;
+            serde_json::from_reader(manifest_file)
+                .with_context(|| format!("Unable to parse qmod manifest {import_path:?}"))?
         }
         None => generate_qmod_manifest(
             ctx,
@@ -141,15 +146,15 @@ pub(crate) fn execute_qmod_zip_operation(
         .or(package.qmod.output.clone())
         .unwrap_or(format!("./{}", new_manifest.id).into());
 
-    let look_for_files = |s: &str| {
+    let look_for_files = |s: &str| -> Result<PathBuf> {
         include_dirs
             .iter()
             .map(|path| path.join(s))
             .find(|path| path.exists())
-            .unwrap_or_else(|| {
-                panic!(
-                    "No file found for {s} in directories {}",
-                    include_dirs.iter().map(|s| s.display()).join(";")
+            .ok_or_else(|| {
+                eyre!(
+                    "File {s} is listed in the qmod manifest but was not found in: {}",
+                    include_dirs.iter().map(|s| s.display()).join(", ")
                 )
             })
     };
@@ -173,9 +178,15 @@ pub(crate) fn execute_qmod_zip_operation(
         .chain(late_mod_list)
         .chain(early_mod_list)
         .chain(lib_list)
-        .chain(extra_files)
-        .chain(cover_image)
-        .map(|p| get_relative_pathbuf(p.to_path_buf()).unwrap())
+        .chain(extra_files.map(Ok))
+        .chain(cover_image.map(Ok))
+        .map(|p| {
+            let p = p?;
+            get_relative_pathbuf(p.clone())
+                .map_err(|e| eyre!("Unable to resolve the path of {p:?}: {e}"))
+        })
+        .collect::<Result<Vec<_>>>()?
+        .into_iter()
         .unique()
         .collect_vec();
 
@@ -192,7 +203,8 @@ pub(crate) fn execute_qmod_zip_operation(
             .map(|s| format!("\t{}", s.to_string_lossy().file_path_color()))
             .join("\n")
     );
-    let mut zip_file = File::create(&out_target_qmod)?;
+    let mut zip_file = File::create(&out_target_qmod)
+        .with_context(|| format!("Unable to create qmod {out_target_qmod:?}"))?;
 
     let mut zip = zip::ZipWriter::new(&mut zip_file);
 
@@ -203,7 +215,8 @@ pub(crate) fn execute_qmod_zip_operation(
         println!("Adding file {}", file.display().file_path_color());
 
         // 50kb
-        let contents = fs::read(&file)?;
+        let contents = fs::read(&file)
+            .with_context(|| format!("Unable to read {file:?} to add it to the qmod"))?;
 
         zip.start_file(file.file_name().unwrap().to_string_lossy(), options)?;
         zip.write_all(contents.as_slice())?;

@@ -1,5 +1,4 @@
 use std::{
-    io::BufReader,
     path::Path,
     process::{Command, Stdio},
 };
@@ -86,15 +85,8 @@ pub fn clone(
     match child.wait() {
         Ok(e) => {
             if e.code().unwrap_or(-1) != 0 {
-                let stderr = BufReader::new(child.stderr.as_mut().unwrap());
-
-                let mut error_string = std::str::from_utf8(stderr.buffer())?.to_string();
-
-                if let Some(token) = auth_token {
-                    error_string = error_string.replace(token, "***");
-                }
-
-                bail!("Exit code {}: {}", e, error_string);
+                // stderr is inherited, so git has already printed the reason
+                bail!("git clone failed ({e}), see the output above");
             }
         }
         Err(e) => {

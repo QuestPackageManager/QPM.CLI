@@ -3,7 +3,10 @@ use std::path::{Path, PathBuf};
 
 use crate::terminal::colors::QPMColor;
 use clap::{Args, Subcommand};
-use color_eyre::{Result, eyre::bail};
+use color_eyre::{
+    Result, Section,
+    eyre::{Context, eyre},
+};
 use itertools::Itertools;
 use qpm_package::models::package::PackageConfig;
 use semver::VersionReq;
@@ -125,8 +128,8 @@ impl Command for Ndk {
                     .for_each(|p| {
                         println!(
                             "{} -> {}",
-                            p.file_name().to_str().unwrap(),
-                            p.path().to_str().unwrap()
+                            p.file_name().to_string_lossy(),
+                            p.path().display()
                         )
                     })
             }
@@ -137,10 +140,14 @@ impl Command for Ndk {
 
                 let dir = ctx.ndk_download_path()?;
 
-                let ndk_path = dir.join(version);
+                let ndk_path = dir.join(&version);
 
                 if !ndk_path.exists() {
-                    bail!("Path {} not found!", ndk_path.display().file_path_color());
+                    return Err(eyre!(
+                        "NDK {version} is not installed, {} not found",
+                        ndk_path.display().file_path_color()
+                    )
+                    .suggestion(format!("qpm2 ndk download {version}")));
                 }
 
                 println!("{}", ndk_path.display());
@@ -175,7 +182,10 @@ fn do_pin(u: PinArgs, ctx: &QpmContext) -> Result<()> {
         true => format!("={version}"),
         false => format!("^{version}"),
     };
-    package.workspace.ndk = Some(VersionReq::parse(&req)?);
+    package.workspace.ndk = Some(
+        VersionReq::parse(&req)
+            .with_context(|| format!("Invalid NDK version requirement {req}"))?,
+    );
     package.write(".")?;
 
     let ndk_path: PathBuf = ndk_download_path.join(version);
@@ -194,7 +204,8 @@ fn do_resolve(r: ResolveArgs, quiet: bool, ctx: &QpmContext) -> Result<()> {
         if r.ignore_missing {
             return Ok(());
         }
-        bail!("No package found in current directory");
+        return Err(eyre!("No qpm2.json found in the current directory")
+            .suggestion("Run this from your project's root, or pass --ignore-missing"));
     };
 
     let ndk_installed_path = ndk_service::resolve_ndk_for_package(

@@ -64,13 +64,9 @@ impl Command for BuildCommand {
             .unwrap_or_else(|| FileRepository::build_path(&package.dependencies_directory));
 
         let build_script = match self.build_script {
-            Some(script) => Some(
-                package
-                    .workspace
-                    .scripts
-                    .get(&script)
-                    .context(format!("Failed to find build script {script} in package"))?,
-            ),
+            Some(script) => Some(package.workspace.scripts.get(&script).with_context(|| {
+                format!("Could not find build script {script} in workspace.scripts of qpm2.json")
+            })?),
             None => package.workspace.get_build(),
         };
 

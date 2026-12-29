@@ -1,6 +1,6 @@
 use crate::context::QpmContext;
 use clap::{Args, ValueEnum};
-use color_eyre::eyre::ContextCompat;
+use color_eyre::{Section, eyre::eyre};
 use qpm_package::models::{package::PackageConfig, shared_package::SharedPackageConfig};
 
 use crate::{
@@ -51,7 +51,12 @@ impl Command for PublishCommand {
             // Empty strings are None, you shouldn't be able to publish with a None
             None => get_publish_keyring()
                 .and_then(|p| p.get_password().ok())
-                .context("Unable to get stored publish key!")?,
+                .ok_or_else(|| {
+                    eyre!("No publish key given, and none is stored in the system keyring")
+                        .suggestion(
+                            "Pass --token <key>, or store one with `qpm2 config publish <key>`",
+                        )
+                })?,
         };
 
         let published = match self.backend {

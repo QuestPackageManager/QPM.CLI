@@ -3,7 +3,10 @@ use std::process::{Stdio, exit};
 
 use clap::Args;
 
-use color_eyre::eyre::{anyhow, bail};
+use color_eyre::{
+    Section,
+    eyre::{Context, anyhow, eyre},
+};
 use itertools::Itertools;
 use qpm_arg_tokenizer::arg::Expression;
 use qpm_package::models::package::PackageConfig;
@@ -30,7 +33,16 @@ impl Command for ScriptsCommand {
         let script = scripts.get(&self.script);
 
         let Some(script) = script else {
-            bail!("Could not find script {}", self.script);
+            let available = scripts.keys().join(", ");
+            return Err(
+                eyre!("Could not find script {} in qpm2.json", self.script).note(
+                    if available.is_empty() {
+                        "No scripts are defined in workspace.scripts".to_string()
+                    } else {
+                        format!("Available scripts: {available}")
+                    },
+                ),
+            );
         };
 
         invoke_script(ctx, script, &self.args, &package)?;
@@ -68,7 +80,9 @@ pub fn invoke_script(
                             .collect_vec()
                             .as_slice(),
                     )
-                    .map_err(|e| anyhow!("{}", e))?;
+                    .map_err(|e| {
+                        anyhow!("Invalid arguments for script command `{command_str}`: {e}")
+                    })?;
 
                 formatted_args
                     .split(' ')
@@ -107,7 +121,14 @@ pub fn invoke_script(
             c.env("ANDROID_NDK_HOME", path);
         }
 
-        let code = c.spawn()?.wait()?.code().unwrap_or(1);
+        let code = c
+            .spawn()
+            .with_context(|| {
+                format!("Failed to run `{exec}` from script command `{command_str}`. Is it installed and in PATH?")
+            })?
+            .wait()
+            .with_context(|| format!("Failed to wait for script command `{command_str}`"))?
+            .code().unwrap_or(1);
         if code != 0 {
             exit(code);
         }

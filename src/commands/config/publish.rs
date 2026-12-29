@@ -38,7 +38,9 @@ impl Command for KeyCommand {
                     .set_password(&key)
                     .context("Failed to set publish key")?;
             } else {
-                return Err(color_eyre::eyre::eyre!("Keyring unavailable"));
+                return Err(color_eyre::eyre::eyre!(
+                    "System keyring unavailable, cannot store the publish key. Pass it to `qpm2 publish` with --token instead"
+                ));
             }
             println!(
                 "Configured a publish key! This will now be used for future qpm2 publish calls"
